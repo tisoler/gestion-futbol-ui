@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import {
   createUserWithEmailAndPassword, sendEmailVerification, sendPasswordResetEmail,
@@ -17,7 +17,41 @@ export default function AuthPage({ mode }: { mode: 'login' | 'register' }) {
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
   const [loading, setLoading] = useState(false)
+  const [needsVerification, setNeedsVerification] = useState(false)
+  const [cooldown, setCooldown] = useState(0)
   const navigate = useNavigate()
+
+  const RESEND_COOLDOWN_SECONDS = 60
+
+  useEffect(() => {
+    if (cooldown <= 0) return
+    const timer = window.setInterval(() => {
+      setCooldown((current) => Math.max(0, current - 1))
+    }, 1000)
+    return () => window.clearInterval(timer)
+  }, [cooldown])
+
+  const authErrorCode = (err: unknown): string =>
+    (err as { code?: string })?.code || ''
+
+  const mensajeReenvio = (code: string): string => {
+    switch (code) {
+      case 'auth/too-many-requests':
+        return 'Firebase limitó los envíos por ahora. Esperá unos minutos y volvé a intentar.'
+      case 'auth/network-request-failed':
+        return 'No hay conexión con Firebase. Revisá tu internet e intentá de nuevo.'
+      case 'auth/invalid-credential':
+      case 'auth/wrong-password':
+      case 'auth/user-not-found':
+        return 'No pudimos reenviar el correo: la contraseña no es correcta. Ingresala de nuevo.'
+      case 'auth/user-disabled':
+        return 'Esta cuenta está deshabilitada. Contactá a un administrador.'
+      case 'auth/operation-not-allowed':
+        return 'El envío de correos de verificación no está habilitado en Firebase.'
+      default:
+        return `No pudimos reenviar el correo${code ? ` (${code})` : ''}. Intentá de nuevo más tarde.`
+    }
+  }
 
   const handleForgot = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -42,13 +76,30 @@ export default function AuthPage({ mode }: { mode: 'login' | 'register' }) {
     try {
       if (isRegister) {
         const cred = await createUserWithEmailAndPassword(auth, email, password)
+
+        // El envío del mail se maneja aparte: si falla, la cuenta ya existe
+        // y no queremos mostrar "no se pudo crear la cuenta".
+        let mailEnviado = false
+        let mailError = ''
+        try {
+          await sendEmailVerification(cred.user)
+          mailEnviado = true
+        } catch (mailErr) {
+          mailError = (mailErr as { code?: string }).code || 'desconocido'
+          console.error('[auth] No se pudo enviar el mail de verificación:', mailErr)
+        }
+
         await asegurarUsuario()
-        await sendEmailVerification(cred.user)
-        setSuccess('¡Cuenta creada! Verificá tu email para ingresar. Un admin te asignará rol y club.')
+        setSuccess(
+          mailEnviado
+            ? '¡Cuenta creada! Te enviamos un correo para verificar tu email. Un admin te asignará rol y club.'
+            : `¡Cuenta creada! Pero no pudimos enviar el correo de verificación (${mailError}). Probá reenviarlo desde el login.`,
+        )
         await signOut(auth)
       } else {
         const cred = await signInWithEmailAndPassword(auth, email, password)
         if (!cred.user.emailVerified) {
+          setNeedsVerification(true)
           setError('Tu cuenta todavía no está verificada. Revisá tu correo.')
           await signOut(auth)
           return
@@ -62,6 +113,26 @@ export default function AuthPage({ mode }: { mode: 'login' | 'register' }) {
       } else {
         setError(code === 'auth/invalid-credential' || code === 'auth/wrong-password' || code === 'auth/user-not-found' ? 'Email o contraseña incorrectos.' : 'No se pudo iniciar sesión.')
       }
+    } finally { setLoading(false) }
+  }
+
+  const reenviarVerificacion = async () => {
+    if (!auth || loading || cooldown > 0) return
+    setError(''); setSuccess(''); setLoading(true)
+    try {
+      // El login rechaza cuentas no verificadas y las desloguea, así que
+      // para reenviar necesitamos autenticarlas de nuevo con la contraseña.
+      const cred = await signInWithEmailAndPassword(auth, email, password)
+      await sendEmailVerification(cred.user)
+      await signOut(auth)
+      setNeedsVerification(true)
+      setSuccess('Te reenviamos el correo de verificación. Revisá también la carpeta de spam.')
+      setCooldown(RESEND_COOLDOWN_SECONDS)
+    } catch (err) {
+      const code = authErrorCode(err)
+      console.error('[auth] Error al reenviar verificación:', code || 'sin código', err)
+      setError(mensajeReenvio(code))
+      if (code === 'auth/too-many-requests') setCooldown(RESEND_COOLDOWN_SECONDS)
     } finally { setLoading(false) }
   }
 
@@ -108,13 +179,29 @@ export default function AuthPage({ mode }: { mode: 'login' | 'register' }) {
               )}
               <form onSubmit={isForgot ? handleForgot : handle} className="space-y-3">
                 {error && <div role="alert" className="rounded-lg border border-red-400/30 bg-red-500/10 p-2.5 text-center text-xs text-red-200">{error}</div>}
+                {needsVerification && !isRegister && !isForgot && (
+                  <button
+                    type="button"
+                    onClick={() => void reenviarVerificacion()}
+                    disabled={loading || cooldown > 0}
+                    className="flex min-h-10 w-full items-center justify-center gap-2 rounded-lg border border-[#7be0a6]/30 bg-[#1b7f4b]/15 text-xs font-semibold text-[#c8f7dc] hover:bg-[#1b7f4b]/25 disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    {loading ? (
+                      <><Loader2 size={14} className="animate-spin" /> Reenviando...</>
+                    ) : cooldown > 0 ? (
+                      <>Reenviar en {cooldown}s</>
+                    ) : (
+                      <><Mail size={14} /> Reenviar mail de verificación</>
+                    )}
+                  </button>
+                )}
                 {success && <div role="status" className="flex items-center gap-2 rounded-lg border border-emerald-400/30 bg-emerald-500/10 p-2.5 text-xs text-emerald-100"><CheckCircle2 size={15} /> {success}</div>}
 
                 <label className="block">
                   <span className="mb-1 block text-xs font-semibold text-white/75">Email</span>
                   <div className="relative">
                     <Mail size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-white/35" />
-                    <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="tu@email.com" className="w-full rounded-lg border border-white/15 bg-white/5 py-2.5 pl-9 pr-3 text-sm text-white outline-none placeholder:text-white/25 focus:border-[#7be0a6]" />
+                    <input type="email" required value={email} onChange={(e) => { setEmail(e.target.value); setNeedsVerification(false); setCooldown(0) }} placeholder="tu@email.com" className="w-full rounded-lg border border-white/15 bg-white/5 py-2.5 pl-9 pr-3 text-sm text-white outline-none placeholder:text-white/25 focus:border-[#7be0a6]" />
                   </div>
                 </label>
 

@@ -23,5 +23,6 @@ export const app = initializeApp(firebaseConfig)
  * funcionan sin login. Al completar el .env se habilita automáticamente.
  */
 export const auth: Auth | null = firebaseConfigured ? getAuth(app) : null
+if (auth) auth.languageCode = 'es'
 export const db = getFirestore(app)
 export const googleProvider = new GoogleAuthProvider()
