@@ -14,7 +14,7 @@ services:
         VITE_FIREBASE_MEASUREMENT_ID: ${VITE_FIREBASE_MEASUREMENT_ID:-}
     container_name: gestion-futbol-ui
     ports:
-      - "3068:80"
+      - "3015:80"
     networks:
       - gestion-futbol-network
     restart: unless-stopped
