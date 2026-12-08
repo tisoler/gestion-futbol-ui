@@ -124,6 +124,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
     else void mutateDatosAuth()
   }
 
+  const refreshEquipos = () => {
+    void mutateEquipos()
+  }
+
   const updatePalette = async (next: ClubPalette) => {
     if (!clubFinal || demo) return
     await api.patch(`/clubes/${clubFinal.id}`, { paleta: next })
@@ -177,6 +181,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       setClubId,
       setEquipoId,
       refreshDatos,
+      refreshEquipos,
       updatePalette,
       updateClub,
       createEquipo,

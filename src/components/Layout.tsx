@@ -253,7 +253,7 @@ function Header({ onOpenMobile }: { onOpenMobile: () => void }) {
 
   return (
     <header className="app-header print-hide sticky top-0 z-40">
-      <div className="mx-auto flex h-16 max-w-[1500px] items-center gap-3 px-3 md:h-14 md:px-5">
+      <div className="flex h-16 items-center gap-3 px-3 md:h-14 md:px-5">
         <button type="button" onClick={onOpenMobile} className="rounded-md p-2 text-white/90 hover:bg-white/10 lg:hidden" aria-label="Abrir menú">
           <Menu size={19} />
         </button>
@@ -442,7 +442,7 @@ export default function Layout() {
   return (
     <div className={`app-shell ${isDark(palette.surface) ? 'dark-surface' : 'theme-light'}`} style={paletteCss(palette)}>
       <Header onOpenMobile={() => setMobileOpen(true)} />
-      <div className="mx-auto flex max-w-[1500px]">
+      <div className="flex">
         <aside className={`sidebar print-hide sticky top-16 hidden h-[calc(100dvh-4rem)] shrink-0 transition-[width] duration-200 md:top-14 md:h-[calc(100dvh-3.5rem)] lg:block ${collapsed ? 'w-20' : 'w-[260px]'}`}>
           <SidebarContent collapsed={collapsed} onToggle={() => setCollapsed((v) => !v)} />
         </aside>
@@ -457,7 +457,7 @@ export default function Layout() {
         )}
 
         <main className="min-w-0 flex-1 px-3 pb-24 pt-4 md:px-5 lg:pb-10">
-          <div className="mx-auto max-w-7xl">
+          <div className="w-full">
             <DemoBanner />
             {loading ? <Spinner label="Cargando club..." /> : <Outlet />}
           </div>

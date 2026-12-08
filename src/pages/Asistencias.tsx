@@ -3,11 +3,12 @@ import { ChevronLeft, ChevronRight, Download } from 'lucide-react'
 import { useApp } from '../contexts/app-context'
 import { useToast } from '../components/Toast'
 import { Bars, PageHeader } from '../components/ui'
+import { AttendanceLegend, AttendanceList } from '../components/AttendanceList'
 import { api } from '../lib/api'
 import {
-  addDays, attStats, buildAttMap, fd, fx, p2, sortedPlayers, today,
+  addDays, attStats, buildAttMap, fx, p2, sortedPlayers, today,
 } from '../lib/calculos'
-import { CODES, MESES, Permissions } from '../constantes'
+import { MESES, Permissions } from '../constantes'
 
 const ORDER = ['', 'A', 'J', 'I', 'L']
 
@@ -18,7 +19,7 @@ export default function Asistencias() {
   const [day, setDay] = useState(today())
   const [month, setMonth] = useState(today().slice(0, 7))
   const [att, setAtt] = useState<Record<string, Record<number, string>>>({})
-  const [saving, setSaving] = useState(false)
+  const [, setSaving] = useState(false)
 
   useEffect(() => {
     if (datos) setAtt(buildAttMap(datos.asistencias))
@@ -54,6 +55,24 @@ export default function Asistencias() {
     if (!writable) return
     const current = stateOf(fecha, pid)
     void save(fecha, pid, current === code ? '' : code)
+  }
+
+  const saveMany = async (estado: string) => {
+    if (!datos.equipo || !writable) return
+    setAtt((prev) => ({ ...prev, [day]: Object.fromEntries(players.map((p) => [p.id, estado])) }))
+    setSaving(true)
+    try {
+      await api.put(`/equipos/${datos.equipo.id}/asistencias`, {
+        fecha: day,
+        registros: players.map((p) => ({ jugadorId: p.id, estado })),
+      })
+      refreshDatos()
+    } catch {
+      notify('No se pudo guardar la asistencia')
+      refreshDatos()
+    } finally {
+      setSaving(false)
+    }
   }
 
   const cycle = (fecha: string, pid: number) => {
@@ -97,48 +116,32 @@ export default function Asistencias() {
 
   return (
     <>
-      <PageHeader title="Asistencias" subtitle="Pasar lista por día o completar la planilla mensual." />
+      <PageHeader title="Asistencias" />
       <div className="tabs">
         <button type="button" className={`tab ${mode === 'lista' ? 'active' : ''}`} onClick={() => setMode('lista')}>Pasar lista</button>
-        <button type="button" className={`tab ${mode === 'mes' ? 'active' : ''}`} onClick={() => setMode('mes')}>Planilla</button>
+        <button type="button" className={`tab ${mode === 'mes' ? 'active' : ''}`} onClick={() => setMode('mes')}>Planilla mensual</button>
       </div>
 
       {!players.length ? <div className="panel empty-state"><h3>Primero cargá el plantel</h3><p className="muted">Sin jugadores no hay lista para pasar.</p></div> : mode === 'lista' ? (
         <div className="panel">
           <div className="mb-3 flex flex-wrap items-center gap-2">
-            <button type="button" className="btn btn-sm" onClick={() => setDay((d) => addDays(d, -1))} aria-label="Día anterior"><ChevronLeft size={15} /></button>
+            <button type="button" className="btn btn-sm" onClick={() => setDay((d) => addDays(d, -1))} aria-label="Día anterior">←</button>
             <input className="input max-w-[190px]" type="date" value={day} onChange={(e) => setDay(e.target.value)} />
-            <button type="button" className="btn btn-sm" onClick={() => setDay((d) => addDays(d, 1))} aria-label="Día siguiente"><ChevronRight size={15} /></button>
+            <button type="button" className="btn btn-sm" onClick={() => setDay((d) => addDays(d, 1))} aria-label="Día siguiente">→</button>
             <button type="button" className="btn btn-sm" onClick={() => setDay(today())}>Hoy</button>
-            <span className="muted text-xs">{saving ? 'Guardando...' : fd(day)}</span>
           </div>
-          <div className="mb-3 flex flex-wrap gap-1.5">
-            {Object.entries(CODES).map(([k, v]) => <span key={k} className="chip" style={{ background: 'var(--surface-fg)', color: 'var(--surface)' }}>{k} ({v})</span>)}
-          </div>
-          <div>
-            {players.map((p) => {
-              const current = stateOf(day, p.id)
-              return (
-                <div key={p.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 border-b py-1.5" style={{ borderColor: 'var(--line)' }}>
-                  <span className="truncate text-sm">{p.numero ? `${p.numero}. ` : ''}{p.nombre || 'Sin nombre'}</span>
-                  <div className="flex gap-1.5">
-                    {Object.keys(CODES).map((code) => (
-                      <button
-                        key={code}
-                        type="button"
-                        className={`attendance-pill ${code} ${current === code ? 'on' : ''}`}
-                        disabled={!writable}
-                        onClick={() => toggle(day, p.id, code)}
-                        aria-label={`${CODES[code]} para ${p.nombre}`}
-                        title={CODES[code]}
-                      >
-                        {code}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              )
-            })}
+          <AttendanceLegend />
+          <div className="mt-3">
+            <AttendanceList
+              players={players}
+              att={att}
+              date={day}
+              writable={writable}
+              lesions={datos.lesiones}
+              onSet={(pid, code) => toggle(day, pid, code)}
+              onAll={() => void saveMany('A')}
+              onClear={() => void saveMany('')}
+            />
           </div>
         </div>
       ) : (
@@ -151,53 +154,54 @@ export default function Asistencias() {
                 <button type="button" className="btn btn-sm" onClick={() => moveMonth(1)} aria-label="Mes siguiente"><ChevronRight size={15} /></button>
               </div>
               <div className="flex items-center gap-2">
-                <span className="muted text-xs">{activeDays} días con lista</span>
                 <button type="button" className="btn btn-sm" onClick={exportCsv}><Download size={14} /> Exportar</button>
               </div>
             </div>
-            <div className="mb-2 flex flex-wrap gap-1.5">
-              {Object.entries(CODES).map(([k, v]) => <span key={k} className="chip">{k} ({v})</span>)}
-            </div>
-            <p className="muted mb-2 text-xs">Tocá una celda para rotar: vacío → A → J → I → L. En modo lectura podés consultar la planilla.</p>
+            <AttendanceLegend />
+            <p className="muted mb-2 mt-2 text-[0.85rem]">Tocá una celda para cambiar: vacío, A, J, I, L.</p>
             <div className="table-wrap">
-              <table className="table table-wide" style={{ minWidth: 980 }}>
+              <table className="ag">
                 <thead>
                   <tr>
-                    <th style={{ minWidth: 150 }}>Nombre y apellido</th>
+                    <th className="nm">Nombre y Apellido</th>
                     {daysInMonth.map((d) => {
                       const w = weekday(d)
-                      return <th key={d} className={(w === 0 || w === 6) ? 'opacity-60' : ''} style={{ minWidth: 27, textAlign: 'center', padding: '3px 0' }}>{Number(d.slice(-2))}<small className="block text-[9px] font-normal opacity-70">{['D', 'L', 'M', 'M', 'J', 'V', 'S'][w]}</small></th>
+                      return <th key={d} className={(w === 0 || w === 6) ? 'we' : ''}>{Number(d.slice(-2))}<small>{['D', 'L', 'M', 'M', 'J', 'V', 'S'][w]}</small></th>
                     })}
                     <th>A</th><th>J</th><th>I</th><th>L</th><th>%</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {monthlyRows.map(({ p, s }) => (
+                  {monthlyRows.map(({ p, s: totals }) => (
                     <tr key={p.id}>
-                      <td data-label="Jugador" className="whitespace-nowrap text-xs font-medium" style={{ position: 'sticky', left: 0, background: 'var(--panel)', zIndex: 1 }}>{p.nombre || 'Sin nombre'}</td>
+                      <td className="nm" title={p.nombre || 'Sin nombre'}>{p.nombre || 'Sin nombre'}</td>
                       {daysInMonth.map((d) => {
                         const code = stateOf(d, p.id)
-                        const bg = code === 'A' ? '#3ecf7e' : code === 'J' ? '#f2b632' : code === 'I' ? 'var(--accent)' : code === 'L' ? '#58a8ea' : 'transparent'
-                        const fg = code === 'A' ? '#06150c' : code === 'J' ? '#201500' : code === 'I' ? 'var(--accent-fg)' : code === 'L' ? '#04121f' : 'var(--surface-muted)'
+                        const w = weekday(d)
                         return (
-                          <td key={d} data-label={`Día ${Number(d.slice(-2))}`} style={{ textAlign: 'center', padding: 0 }}>
-                            <button
-                              type="button"
-                              onClick={() => cycle(d, p.id)}
-                              disabled={!writable}
-                              style={{ display: 'block', width: '100%', minHeight: 28, background: bg, color: fg, fontWeight: 700, fontSize: 11, border: 0, borderRadius: 3 }}
-                              aria-label={`${p.nombre} ${d}`}
-                            >
-                              {code}
-                            </button>
+                          <td
+                            key={d}
+                            className={`${code}${w === 0 || w === 6 ? ' we' : ''}`}
+                            role={writable ? 'button' : undefined}
+                            tabIndex={writable ? 0 : undefined}
+                            aria-label={`${p.nombre || 'Jugador'} día ${Number(d.slice(-2))}`}
+                            onClick={() => cycle(d, p.id)}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter' || e.key === ' ') {
+                                e.preventDefault()
+                                cycle(d, p.id)
+                              }
+                            }}
+                          >
+                            {code}
                           </td>
                         )
                       })}
-                      <td className="num text-center">{s.A}</td>
-                      <td className="num text-center">{s.J}</td>
-                      <td className="num text-center">{s.I}</td>
-                      <td className="num text-center">{s.L}</td>
-                      <td className="num text-center font-bold">{Number.isFinite(s.pct) ? `${fx(s.pct, 0)}%` : '–'}</td>
+                      <td className="s">{totals.A}</td>
+                      <td className="s">{totals.J}</td>
+                      <td className="s">{totals.I}</td>
+                      <td className="s">{totals.L}</td>
+                      <td className="s">{Number.isFinite(totals.pct) ? `${fx(totals.pct, 0)}%` : '–'}</td>
                     </tr>
                   ))}
                 </tbody>

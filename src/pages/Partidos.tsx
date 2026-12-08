@@ -3,10 +3,10 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { ArrowLeft, Download, Plus, Trash2, Youtube } from 'lucide-react'
 import { useApp } from '../contexts/app-context'
 import { useToast } from '../components/Toast'
-import { EmptyState, Field, PageHeader } from '../components/ui'
+import { EmptyState, Field, LineupPitch, PageHeader } from '../components/ui'
 import { api } from '../lib/api'
 import { fd, num, result, sortedPlayers, today } from '../lib/calculos'
-import { FORMS, Permissions } from '../constantes'
+import { FORMS, Permissions, slotsOf } from '../constantes'
 import type { Partido, PartidoEstadistica } from '../types'
 
 export function PartidosList() {
@@ -145,11 +145,11 @@ export function PartidoDetalle() {
         }
       }),
     )
-  }, [partido?.id, partido?.estadisticas, players.length]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [partido?.id]) // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!datos || !partido) return <PageHeader title="Partido no encontrado" action={<Link to={`${base}/partidos`} className="btn">Volver</Link>} />
   const writable = can(Permissions.ESCRIBIR_PARTIDO) && !demo
-  const formationSlots = FORMS[formacion] || FORMS['4-4-2']
+  const formationSlots = slotsOf(formacion)
 
   const save = async (patch: Partial<Partido>) => {
     setSaving(true)
@@ -175,10 +175,22 @@ export function PartidoDetalle() {
   const saveLineup = async (nextSlots = slots, nextForm = formacion) => {
     setSlots(nextSlots)
     setFormacion(nextForm)
-    await save({ formacion: nextForm, alineacion: nextSlots })
+    setSaving(true)
+    try {
+      // No refrescar el partido acá: evita que una respuesta async pise
+      // selecciones que el usuario está cambiando en paralelo.
+      await api.patch(`/partidos/${partido.id}`, { formacion: nextForm, alineacion: nextSlots })
+      refreshDatos()
+    } catch {
+      notify('No se pudo guardar la alineación')
+      refreshDatos()
+    } finally {
+      setSaving(false)
+    }
   }
 
   const marcarTitulares = async () => {
+    await saveLineup(slots, formacion)
     const ids = new Set(Object.values(slots).filter((v): v is number => typeof v === 'number'))
     const next = stats.map((s) => ({ ...s, titular: ids.has(s.jugadorId) }))
     await saveStats(next)
@@ -191,7 +203,6 @@ export function PartidoDetalle() {
   }
   const setLink = (i: number, key: 'titulo' | 'url', value: string) => {
     const links = (partido.links || []).map((l, x) => (x === i ? { ...l, [key]: value } : l))
-    setStats((s) => s)
     void save({ links })
   }
   const delLink = (i: number) => void save({ links: (partido.links || []).filter((_, x) => x !== i) })
@@ -229,7 +240,7 @@ export function PartidoDetalle() {
             </Field>
             <Field label="Competencia"><input className="input" disabled={!writable} defaultValue={partido.competencia || ''} onBlur={(e) => void save({ competencia: e.target.value })} /></Field>
           </div>
-          <div className="grid grid-cols-2 gap-2">
+          <div className="min-w-0">
             <Field label="Goles a favor"><input className="input" type="number" min={0} disabled={!writable} defaultValue={partido.golesFavor ?? ''} onBlur={(e) => void save({ golesFavor: e.target.value === '' ? null : Number(e.target.value) })} /></Field>
             <Field label="Goles en contra"><input className="input" type="number" min={0} disabled={!writable} defaultValue={partido.golesContra ?? ''} onBlur={(e) => void save({ golesContra: e.target.value === '' ? null : Number(e.target.value) })} /></Field>
           </div>
@@ -260,11 +271,11 @@ export function PartidoDetalle() {
                 {Object.keys(FORMS).map((f) => <option key={f}>{f}</option>)}
               </select>
             </Field>
-            {formationSlots.map((label, i) => {
+            {formationSlots.map((slot, i) => {
               const value = slots[String(i)] || ''
               const repeated = Object.values(slots).filter((v) => v && v === value).length > 1
               return (
-                <Field key={i} label={`${label}${repeated ? ' · repetido' : ''}`}>
+                <Field key={i} label={`${slot.l}${repeated ? ' · repetido' : ''}`}>
                   <select className="select" disabled={!writable} value={value} onChange={(e) => void saveLineup({ ...slots, [String(i)]: e.target.value ? Number(e.target.value) : null })}>
                     <option value="">—</option>
                     {players.map((p) => <option key={p.id} value={p.id}>{p.numero ? `${p.numero}. ` : ''}{p.nombre}</option>)}
@@ -275,27 +286,7 @@ export function PartidoDetalle() {
             {writable && <button type="button" className="btn btn-sm mt-2" onClick={() => void marcarTitulares()}>Marcar como titulares en la planilla</button>}
           </div>
           <div className="rounded-xl border p-2" style={{ borderColor: 'var(--line)', background: 'color-mix(in srgb, var(--surface-fg) 5%, transparent)' }}>
-            <svg viewBox="0 0 120 100" className="h-auto w-full">
-              <rect x="2" y="2" width="116" height="96" rx="2" fill="none" stroke="var(--surface-muted)" strokeWidth="0.6" />
-              <line x1="60" y1="2" x2="60" y2="98" stroke="var(--surface-muted)" strokeWidth="0.5" />
-              <circle cx="60" cy="50" r="11" fill="none" stroke="var(--surface-muted)" strokeWidth="0.5" />
-              <rect x="2" y="28" width="16" height="44" fill="none" stroke="var(--surface-muted)" strokeWidth="0.5" />
-              <rect x="102" y="28" width="16" height="44" fill="none" stroke="var(--surface-muted)" strokeWidth="0.5" />
-              {formationSlots.map((label, i) => {
-                const col = i % 4
-                const row = Math.floor(i / 4)
-                const x = 18 + col * 28
-                const y = 86 - row * 24
-                const p = players.find((pl) => pl.id === slots[String(i)])
-                return (
-                  <g key={i}>
-                    <circle cx={x} cy={y} r={5.2} fill="var(--accent)" stroke="#000" strokeWidth="0.7" />
-                    <text x={x} y={y + 2} textAnchor="middle" fontSize="4.2" fontWeight="700" fill="var(--accent-fg)">{p?.numero || i + 1}</text>
-                    <text x={x} y={y - 7} textAnchor="middle" fontSize="3.5" fill="var(--surface-fg)">{p ? p.nombre.split(' ')[0] : label}</text>
-                  </g>
-                )
-              })}
-            </svg>
+            <LineupPitch slots={formationSlots} selected={slots} players={players} />
           </div>
         </div>
       </div>

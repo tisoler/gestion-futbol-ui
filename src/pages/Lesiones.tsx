@@ -4,7 +4,7 @@ import { useApp } from '../contexts/app-context'
 import { useToast } from '../components/Toast'
 import { Bars, PageHeader } from '../components/ui'
 import { api } from '../lib/api'
-import { activeInj, fd, injuryDays, sortedPlayers, today, fx } from '../lib/calculos'
+import { activeInj, injuryDays, sortedPlayers, today, fx } from '../lib/calculos'
 import { Permissions, TIPOS, ZONAS } from '../constantes'
 import type { Lesion } from '../types'
 
@@ -84,7 +84,7 @@ export default function Lesiones() {
 
   return (
     <>
-      <PageHeader title="Lesiones" subtitle="Registro, seguimiento y días de baja del plantel." />
+      <PageHeader title="Lesiones" />
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <div className="tabs mb-0">
           <button type="button" className={`tab ${filter === 'todas' ? 'active' : ''}`} onClick={() => setFilter('todas')}>Todas</button>
@@ -98,8 +98,10 @@ export default function Lesiones() {
 
       {!players.length ? <div className="panel empty-state"><h3>Primero cargá el plantel</h3><p className="muted">Las lesiones se registran sobre los jugadores del equipo.</p></div> : (
         <div className="panel">
+          <datalist id="zonas-lesion">{ZONAS.map((z) => <option key={z} value={z} />)}</datalist>
+          <datalist id="tipos-lesion">{TIPOS.map((t) => <option key={t} value={t} />)}</datalist>
           <div className="table-wrap">
-            <table className="table table-wide" style={{ minWidth: 900 }}>
+            <table className="table" style={{ minWidth: 1320 }}>
               <thead><tr><th>Jugador</th><th>Lesión o enfermedad</th><th>Desde</th><th>Hasta</th><th>Tipo</th><th>Zona</th><th>Causa</th><th>Médico</th><th>Tratamiento</th><th></th></tr></thead>
               <tbody>
                 {rows.length ? rows.map((i) => (
@@ -112,34 +114,23 @@ export default function Lesiones() {
                     <td data-label="Lesión"><input className="input" disabled={!writable} defaultValue={i.lesion || ''} onBlur={(e) => void patch(i.id, { lesion: e.target.value })} /></td>
                     <td data-label="Desde"><input className="input" type="date" disabled={!writable} defaultValue={i.desde || ''} onBlur={(e) => void patch(i.id, { desde: e.target.value || null })} /></td>
                     <td data-label="Hasta"><input className="input" type="date" disabled={!writable} defaultValue={i.hasta || ''} onBlur={(e) => void patch(i.id, { hasta: e.target.value || null })} /></td>
-                    <td data-label="Tipo">
-                      <select className="select" disabled={!writable} value={i.tipo || ''} onChange={(e) => void patch(i.id, { tipo: e.target.value })}>
-                        <option value="">—</option>
-                        {TIPOS.map((t) => <option key={t}>{t}</option>)}
-                      </select>
-                    </td>
-                    <td data-label="Zona">
-                      <select className="select" disabled={!writable} value={i.zona || ''} onChange={(e) => void patch(i.id, { zona: e.target.value })}>
-                        <option value="">—</option>
-                        {ZONAS.map((z) => <option key={z}>{z}</option>)}
-                      </select>
-                    </td>
+                    <td data-label="Tipo"><input className="input" list="tipos-lesion" disabled={!writable} defaultValue={i.tipo || ''} onBlur={(e) => void patch(i.id, { tipo: e.target.value })} /></td>
+                    <td data-label="Zona"><input className="input" list="zonas-lesion" disabled={!writable} defaultValue={i.zona || ''} onBlur={(e) => void patch(i.id, { zona: e.target.value })} /></td>
                     <td data-label="Causa"><input className="input" disabled={!writable} defaultValue={i.causa || ''} onBlur={(e) => void patch(i.id, { causa: e.target.value })} /></td>
                     <td data-label="Médico"><input className="input" disabled={!writable} defaultValue={i.medico || ''} onBlur={(e) => void patch(i.id, { medico: e.target.value })} /></td>
                     <td data-label="Tratamiento"><input className="input" disabled={!writable} defaultValue={i.tratamiento || ''} onBlur={(e) => void patch(i.id, { tratamiento: e.target.value })} /></td>
                     <td data-label="" className="no-label">{writable && <button type="button" className="btn btn-sm btn-danger" onClick={() => void remove(i.id)}><Trash2 size={14} /></button>}</td>
                   </tr>
                 )) : (
-                  <tr><td colSpan={10} className="muted py-4 text-center">Todavía no hay lesiones registradas.</td></tr>
+                  <tr><td colSpan={10} className="muted py-4 text-center">{filter === 'activas' ? 'No hay lesiones activas.' : 'Todavía no hay lesiones registradas.'}</td></tr>
                 )}
               </tbody>
             </table>
           </div>
-          {rows.length > 0 && <p className="muted mt-2 text-xs">Registros mostrados: {rows.length} · {filter === 'activas' ? 'sólo activas' : 'todas'}.</p>}
         </div>
       )}
 
-      <div className="mt-3 grid gap-3 md:grid-cols-3">
+      <div className="section-grid grid-3 mt-3.5">
         <div className="panel">
           <h3>Resumen</h3>
           <div className="grid grid-cols-2 gap-2">
@@ -150,17 +141,7 @@ export default function Lesiones() {
         <div className="panel"><h3>Por zona</h3><Bars rows={counts('zona')} fmt={(n) => fx(n, 0)} empty="Sin datos." /></div>
         <div className="panel"><h3>Por tipo</h3><Bars rows={counts('tipo')} fmt={(n) => fx(n, 0)} empty="Sin datos." /></div>
       </div>
-      {active.length > 0 && (
-        <div className="panel mt-3">
-          <h3>Lesiones activas</h3>
-          {active.map((i) => (
-            <div key={i.id} className="flex items-center justify-between gap-2 border-b py-2 text-sm last:border-0" style={{ borderColor: 'var(--line)' }}>
-              <span><b>{players.find((p) => p.id === i.idJugador)?.nombre || '—'}</b> · {i.lesion || 'Sin detalle'} {i.zona ? `(${i.zona})` : ''}</span>
-              <span className="muted text-xs">{fd(i.desde)} · {injuryDays(i)} días</span>
-            </div>
-          ))}
-        </div>
-      )}
+
     </>
   )
 }

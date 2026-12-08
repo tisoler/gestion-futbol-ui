@@ -17,6 +17,7 @@ export interface AppContextType {
   setClubId: (id: number) => void
   setEquipoId: (id: number) => void
   refreshDatos: () => void
+  refreshEquipos: () => void
   updatePalette: (palette: ClubPalette) => Promise<void>
   updateClub: (patch: Partial<Club>) => Promise<void>
   createEquipo: (body: { nombre: string; temporada?: string; entrenador?: string; preparadorFisico?: string; cancha?: string }) => Promise<Equipo>

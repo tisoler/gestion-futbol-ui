@@ -211,7 +211,7 @@ export default function Landing() {
             <div>
               <p className="landing-kicker">Empezá hoy</p>
               <h2 className="mt-2 font-display text-3xl font-bold uppercase leading-none tracking-wide md:text-5xl" style={{ fontFamily: 'var(--font-display)' }}>
-                Tu club, con datos<br />y identidad propia
+                Tu club, con datos<br />e identidad propia
               </h2>
               <p className="mt-3 max-w-xl text-sm text-white/65">
                 Creá tu cuenta, sumá tu club y empezá a cargar el plantel. Si todavía no tenés rol asignado, explorá la demo en modo lectura.

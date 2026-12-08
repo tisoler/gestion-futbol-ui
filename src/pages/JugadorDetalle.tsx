@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useState } from 'react'
+import { Fragment, useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { ArrowLeft, Plus, Trash2, Upload, Youtube } from 'lucide-react'
+import { ArrowLeft, Plus, Trash2, Upload } from 'lucide-react'
 import { useApp } from '../contexts/app-context'
 import { useToast } from '../components/Toast'
 import { Field, PageHeader, Pitch, RadarChart, Ring } from '../components/ui'
@@ -72,16 +72,7 @@ export default function JugadorDetalle() {
     if (!r) return null
     return { test: t, fecha: r.fecha, rec: parseRec(t, r.valores) }
   }).filter(Boolean)
-
-  const descargar = () => {
-    const blob = new Blob([JSON.stringify(datos, null, 2)], { type: 'application/json' })
-    const url = URL.createObjectURL(blob)
-    const a = document.createElement('a')
-    a.href = url
-    a.download = `${datos.club.slug}-${datos.equipo.nombre}.json`
-    a.click()
-    URL.revokeObjectURL(url)
-  }
+  const injuryDaysTotal = playerInjuries.reduce((total, i) => total + injuryDays(i), 0)
 
   return (
     <>
@@ -130,37 +121,42 @@ export default function JugadorDetalle() {
       </div>
 
       {tab === 'datos' && (
-        <div className="grid gap-3 lg:grid-cols-2">
+        <div className="section-grid grid-2">
           <div className="panel">
             <h3>Datos personales</h3>
             {[
               ['Nombre y apellido', 'nombre', 'text'],
-              ['Número', 'numero', 'number'],
+              ['N° camiseta', 'numero', 'number'],
               ['Fecha de nacimiento', 'nacimiento', 'date'],
               ['Lugar de nacimiento', 'lugar', 'text'],
-              ['DNI', 'dni', 'text'],
+              ['DNI / Pasaporte', 'dni', 'text'],
               ['Domicilio', 'domicilio', 'text'],
               ['Teléfono', 'telefono', 'tel'],
               ['Peso (kg)', 'peso', 'number'],
               ['Altura (cm)', 'altura', 'number'],
             ].map(([label, key, type]) => (
-              <Field key={key} label={label}>
-                <input
-                  className="input"
-                  type={type}
-                  disabled={!writable || saving}
-                  value={(form[key as keyof Jugador] as string | number | null) ?? ''}
-                  onChange={(e) => set(key as keyof Jugador, (type === 'number' ? e.target.value : e.target.value) as never)}
-                  onBlur={() => void save({ [key]: form[key as keyof Jugador] } as Partial<Jugador>)}
-                />
-              </Field>
+              <Fragment key={key}>
+                <Field label={label}>
+                  <input
+                    className="input"
+                    type={type}
+                    disabled={!writable || saving}
+                    value={(form[key as keyof Jugador] as string | number | null) ?? ''}
+                    onChange={(e) => set(key as keyof Jugador, e.target.value as never)}
+                    onBlur={() => void save({ [key]: form[key as keyof Jugador] } as Partial<Jugador>)}
+                  />
+                </Field>
+                {key === 'nacimiento' && form.nacimiento && (
+                  <Field label="Edad"><div className="avg">{age(form.nacimiento)} años</div></Field>
+                )}
+              </Fragment>
             ))}
             <Field label="Pierna hábil">
               <select className="select" disabled={!writable} value={form.pierna || ''} onChange={(e) => { set('pierna', e.target.value); void save({ pierna: e.target.value }) }}>
                 <option value="">—</option>
                 <option>Derecha</option>
                 <option>Izquierda</option>
-                <option>Ambas</option>
+                <option>Ambidiestra</option>
               </select>
             </Field>
           </div>
@@ -190,18 +186,13 @@ export default function JugadorDetalle() {
                 {form.foto && <button type="button" className="btn btn-sm" onClick={async () => { set('foto', null); await save({ foto: null }) }}>Quitar</button>}
               </div>
             )}
-            <div className="mt-4 border-t pt-3" style={{ borderColor: 'var(--line)' }}>
-              <h3>Temporada</h3>
-              <p className="muted text-sm">Los datos del equipo se editan en <Link to={`${base}/general`} className="underline">Datos generales</Link>.</p>
-              <button type="button" className="btn btn-sm mt-2" onClick={descargar}>Descargar copia JSON</button>
-            </div>
           </div>
         </div>
       )}
 
       {tab === 'caract' && (
         <>
-          <div className="grid gap-3 md:grid-cols-3">
+          <div className="section-grid grid-3">
             {([
               ['Posición habitual', 'posicion'],
               ['Otra posición 1', 'posicion2'],
@@ -213,18 +204,21 @@ export default function JugadorDetalle() {
                   <option value="">—</option>
                   {POS.map(([p]) => <option key={p} value={p}>{p}</option>)}
                 </select>
-                <div className="mt-3 flex justify-center"><Pitch position={form[key]} /></div>
+                <div className="mt-2.5 flex justify-center"><Pitch position={form[key]} /></div>
               </div>
             ))}
           </div>
-          <div className="mt-3 grid gap-3 lg:grid-cols-2">
+          <div className="section-grid grid-2 mt-3.5">
             <div className="panel">
               <h3>Capacidades (0 a 10)</h3>
               {([
-                ['Técnica', 'capTc'], ['Física', 'capFi'], ['Táctica', 'capTa'],
-                ['Psíquica', 'psiquica'], ['Personalidad', 'personalidad'],
-              ] as const).map(([label, key]) => (
-                <Field key={key} label={label}>
+                ['Capacidad técnica', 'capTc', 'tc'],
+                ['Capacidad física', 'capFi', 'fi'],
+                ['Capacidad táctica', 'capTa', 'ta'],
+                ['Aptitud psíquica', 'psiquica', null],
+                ['Personalidad', 'personalidad', null],
+              ] as const).map(([label, key, auto]) => (
+                <Field key={key} label={label} className="field-inline">
                   <input
                     className="input"
                     type="number"
@@ -233,12 +227,17 @@ export default function JugadorDetalle() {
                     step={0.5}
                     disabled={!writable}
                     value={form[key] ?? ''}
-                    placeholder={`Auto: ${f1(key === 'capTc' ? cap(player, 'tc') : key === 'capFi' ? cap(player, 'fi') : key === 'capTa' ? cap(player, 'ta') : gavg(player, 'tc'))}`}
+                    placeholder={auto ? `Auto: ${f1(cap(form, auto))}` : undefined}
                     onChange={(e) => set(key, (e.target.value === '' ? null : Number(e.target.value)) as never)}
                     onBlur={() => void save({ [key]: form[key] } as Partial<Jugador>)}
                   />
                 </Field>
               ))}
+              <div className="field field-inline">
+                <span className="tag">Promedio</span>
+                <div className="avg">{f1(general(form))}</div>
+              </div>
+              <p className="muted mt-2 text-[0.82rem]">Técnica, física y táctica se calculan solas con la pestaña Aspectos. Si escribís un valor, ese valor manda.</p>
             </div>
             <div className="panel">
               <h3>Perfil</h3>
@@ -251,7 +250,7 @@ export default function JugadorDetalle() {
       )}
 
       {tab === 'aspectos' && (
-        <div className="grid gap-3 md:grid-cols-2">
+        <div className="section-grid grid-2">
           {(Object.keys(GR) as GrupoCapacidad[]).map((g) => (
             <div className="panel" key={g}>
               <h3>{GR[g].label}</h3>
@@ -268,14 +267,11 @@ export default function JugadorDetalle() {
                     onChange={(e) => setVal(`${g}_${i}`, e.target.value)}
                     onBlur={() => void save({ vals: form.vals })}
                   />
-                  <div className="flex min-h-10 items-center justify-center rounded-md text-sm font-bold" style={{ background: 'var(--accent-soft)', color: 'var(--accent)' }}>
-                    {f1(num(form.vals?.[`${g}_${i}`]))}
-                  </div>
                 </Field>
               ))}
-              <div className="mt-2 flex items-center justify-between border-t pt-2" style={{ borderColor: 'var(--line)' }}>
+              <div className="field field-inline">
                 <span className="tag">Promedio</span>
-                <b>{f1(gavg(form, g))}</b>
+                <div className="avg">{f1(gavg(form, g))}</div>
               </div>
             </div>
           ))}
@@ -283,72 +279,83 @@ export default function JugadorDetalle() {
       )}
 
       {tab === 'resumen' && (
-        <div className="grid gap-3 lg:grid-cols-2">
-          <div className="panel">
-            <h3>Resumen del jugador</h3>
-            <textarea
-              className="textarea"
-              rows={9}
-              disabled={!writable}
-              value={form.resumen || ''}
-              onChange={(e) => set('resumen', e.target.value)}
-              onBlur={() => void save({ resumen: form.resumen })}
-            />
-            <div className="mt-3 grid grid-cols-2 gap-2">
-              <div className="kpi"><span className="tag">Partidos jugados</span><b>{match.pj}</b></div>
-              <div className="kpi"><span className="tag">Minutos</span><b>{match.min}</b></div>
-              <div className="kpi"><span className="tag">Goles</span><b>{match.g}</b></div>
-              <div className="kpi"><span className="tag">Asistencias</span><b>{match.a}</b></div>
-              <div className="kpi"><span className="tag">Amarillas</span><b>{match.am}</b></div>
-              <div className="kpi"><span className="tag">Rojas</span><b>{match.ro}</b></div>
+        <>
+          <div className="kpis mb-3.5">
+            <div className="kpi"><span className="tag">Promedio</span><b>{f1(general(form))}</b><small>sobre 10</small></div>
+            <div className="kpi"><span className="tag">Asistencia</span><b>{Number.isFinite(stats.pct) ? `${fx(stats.pct, 0)}%` : '–'}</b><small>{stats.A} de {stats.days} días</small></div>
+            <div className="kpi"><span className="tag">Partidos</span><b>{match.pj}</b><small>{match.min} minutos</small></div>
+            <div className="kpi"><span className="tag">Goles / Asist.</span><b>{match.g} / {match.a}</b><small>{match.am} amarillas · {match.ro} rojas</small></div>
+            <div className="kpi"><span className="tag">Lesiones</span><b>{playerInjuries.length}</b><small>{injuryDaysTotal} días de baja</small></div>
+          </div>
+          <div className="section-grid grid-2">
+            <div className="panel">
+              <h3>Resumen del jugador</h3>
+              <textarea
+                className="textarea"
+                rows={9}
+                disabled={!writable}
+                value={form.resumen || ''}
+                onChange={(e) => set('resumen', e.target.value)}
+                onBlur={() => void save({ resumen: form.resumen })}
+              />
             </div>
-            <p className="muted mt-2 text-xs">Asistencia histórica: {Number.isFinite(stats.pct) ? `${fx(stats.pct, 0)}%` : '–'} · {stats.days} días con lista.</p>
+            <div className="panel">
+              <h3>Última evaluación física</h3>
+              {evals.length ? (
+                <div className="table-wrap">
+                  <table className="table">
+                    <thead><tr><th>Test</th><th>Fecha</th><th>Resultado</th></tr></thead>
+                    <tbody>
+                      {evals.map((e) => {
+                        if (!e) return null
+                        const mainField = [...e.test.campos, ...e.test.calculados].find((f) => f.k === e.test.main)
+                        return (
+                          <tr key={e.test.id}>
+                            <td data-label="Test">{e.test.nombre}</td>
+                            <td data-label="Fecha" className="num">{fd(e.fecha)}</td>
+                            <td data-label="Resultado" className="num">{fx(e.rec[e.test.main], 2)} {mainField?.l || ''}</td>
+                          </tr>
+                        )
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              ) : <p className="muted text-sm">Sin evaluaciones cargadas.</p>}
+            </div>
           </div>
-          <div className="panel">
-            <h3>Última evaluación física</h3>
-            {evals.length ? (
-              <div className="table-wrap">
-                <table className="table">
-                  <thead><tr><th>Test</th><th>Fecha</th><th>Resultado</th></tr></thead>
-                  <tbody>
-                    {evals.map((e) => e && (
-                      <tr key={e.test.id}>
-                        <td data-label="Test">{e.test.nombre}</td>
-                        <td data-label="Fecha" className="num">{fd(e.fecha)}</td>
-                        <td data-label="Resultado" className="num">{fx(e.rec[e.test.main], (e.test.calculados.find((c) => c.k === e.test.main) as { d?: number })?.d ?? 1)}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            ) : <p className="muted text-sm">Sin evaluaciones cargadas.</p>}
-            <h3 className="mt-4">Lesiones</h3>
-            {playerInjuries.length ? playerInjuries.map((i) => (
-              <div key={i.id} className="border-b py-2 text-sm last:border-0" style={{ borderColor: 'var(--line)' }}>
-                <b>{i.lesion || 'Lesión'}</b> · {i.zona || '—'} · {injuryDays(i)} días
-                <div className="muted text-xs">{fd(i.desde)} → {i.hasta ? fd(i.hasta) : 'en curso'} · {i.tipo || ''}</div>
-              </div>
-            )) : <p className="muted text-sm">Sin lesiones registradas.</p>}
-          </div>
-        </div>
+        </>
       )}
 
       {tab === 'videos' && (
         <div className="panel">
           <h3>Videos del jugador</h3>
-          <p className="muted mb-3 text-xs">Por ahora se guardan enlaces; los videos de YouTube se pueden abrir directamente.</p>
           {form.videos?.length ? form.videos.map((v, i) => (
-            <div key={i} className="mb-2 grid gap-2 md:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)_auto_auto]">
-              <input className="input" placeholder="Título" disabled={!writable} value={v.titulo} onChange={(e) => { const next = [...form.videos]; next[i] = { ...next[i], titulo: e.target.value }; set('videos', next) }} />
-              <input className="input" placeholder="https://youtube.com/..." disabled={!writable} value={v.url} onChange={(e) => { const next = [...form.videos]; next[i] = { ...next[i], url: e.target.value }; set('videos', next) }} />
-              {/^https?:\/\//i.test(v.url) ? <a className="btn btn-sm" href={v.url} target="_blank" rel="noopener"><Youtube size={15} /> Abrir</a> : <span />}
+            <div key={i} className="vid">
+              <input
+                className="input"
+                placeholder="Título"
+                disabled={!writable}
+                value={v.titulo}
+                onChange={(e) => { const next = [...form.videos]; next[i] = { ...next[i], titulo: e.target.value }; set('videos', next) }}
+                onBlur={() => void save({ videos: form.videos })}
+              />
+              <input
+                className="input"
+                placeholder="Enlace (https://…)"
+                type="url"
+                disabled={!writable}
+                value={v.url}
+                onChange={(e) => { const next = [...form.videos]; next[i] = { ...next[i], url: e.target.value }; set('videos', next) }}
+                onBlur={() => void save({ videos: form.videos })}
+              />
+              {/^https?:\/\//i.test(v.url) ? <a className="btn" href={v.url} target="_blank" rel="noopener">Abrir</a> : <span />}
               {writable && (
-                <button type="button" className="btn btn-sm btn-danger" onClick={() => { const next = form.videos.filter((_, x) => x !== i); set('videos', next); void save({ videos: next }) }}><Trash2 size={14} /></button>
+                <button type="button" className="btn btn-sm btn-danger" onClick={() => { const next = form.videos.filter((_, x) => x !== i); set('videos', next); void save({ videos: next }) }} aria-label="Quitar video"><Trash2 size={14} /></button>
               )}
             </div>
-          )) : <p className="muted text-sm">Todavía no cargaste videos. Pegá enlaces de YouTube.</p>}
+          )) : <p className="muted text-sm">Todavía no cargaste videos. Pegá enlaces de YouTube, Drive o Vimeo.</p>}
           {writable && (
-            <button type="button" className="btn btn-primary mt-2" onClick={() => { const next = [...(form.videos || []), { titulo: 'Video', url: '' }]; set('videos', next); void save({ videos: next }) }}>
+            <button type="button" className="btn btn-primary mt-2.5" onClick={() => { const next = [...(form.videos || []), { titulo: 'Video', url: '' }]; set('videos', next); void save({ videos: next }) }}>
               <Plus size={15} /> Agregar video
             </button>
           )}

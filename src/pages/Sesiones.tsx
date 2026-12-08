@@ -1,13 +1,14 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { ArrowLeft, Plus, Trash2 } from 'lucide-react'
 import { useApp } from '../contexts/app-context'
 import { useToast } from '../components/Toast'
 import { EmptyState, Field, PageHeader } from '../components/ui'
+import { AttendanceLegend, AttendanceList } from '../components/AttendanceList'
 import { api } from '../lib/api'
-import { buildAttMap, fd, today } from '../lib/calculos'
+import { buildAttMap, fd, sortedPlayers, today, type AttMap } from '../lib/calculos'
 import { compressImage } from '../lib/image'
-import { CODES, Permissions } from '../constantes'
+import { Permissions } from '../constantes'
 import type { Sesion, TareaSesion } from '../types'
 
 export function SesionesList() {
@@ -40,11 +41,10 @@ export function SesionesList() {
 
   return (
     <>
-      <PageHeader
-        title="Sesiones de entrenamiento"
-        subtitle="Planificación por sesión con tareas, normas, variantes y lista de asistencia."
-        action={writable ? <button type="button" className="btn btn-primary" onClick={() => void crear()} disabled={creating}><Plus size={15} /> Nueva sesión</button> : undefined}
-      />
+      <PageHeader title="Sesión de entrenamiento" />
+      <div className="mb-3">
+        {writable && <button type="button" className="btn btn-primary" onClick={() => void crear()} disabled={creating}><Plus size={15} /> Nueva sesión</button>}
+      </div>
       {list.length ? (
         <div className="space-y-2.5">
           {list.map((s) => (
@@ -74,12 +74,17 @@ export function SesionDetalle() {
   const { notify } = useToast()
   const navigate = useNavigate()
   const [saving, setSaving] = useState(false)
+  const [att, setAtt] = useState<AttMap>({})
+
+  useEffect(() => {
+    if (datos) setAtt(buildAttMap(datos.asistencias))
+  }, [datos?.equipo?.id, sid]) // eslint-disable-line react-hooks/exhaustive-deps
+
   if (!datos) return null
   const session = datos.sesiones.find((s) => s.id === sid)
   if (!session) return <PageHeader title="Sesión no encontrada" action={<Link to={`${base}/sesiones`} className="btn">Volver</Link>} />
   const writable = can(Permissions.ESCRIBIR_SESION) && !demo
-  const players = datos.jugadores
-  const att = buildAttMap(datos.asistencias)
+  const players = sortedPlayers(datos.jugadores)
   const dateKey = (session.fecha || '').slice(0, 10)
   const absences = players.filter((p) => ['I', 'J', 'L'].includes(att[dateKey]?.[p.id] || ''))
 
@@ -108,11 +113,29 @@ export function SesionDetalle() {
 
   const setAttendance = async (jugadorId: number, estado: string) => {
     if (!datos.equipo || !dateKey) return
+    // Optimista: el cuadradito cambia antes de esperar la API.
+    setAtt((prev) => ({ ...prev, [dateKey]: { ...(prev[dateKey] || {}), [jugadorId]: estado } }))
     try {
       await api.put(`/equipos/${datos.equipo.id}/asistencias`, { fecha: dateKey, jugadorId, estado })
-      refreshDatos()
     } catch {
       notify('No se pudo guardar la asistencia')
+      setAtt(buildAttMap(datos.asistencias))
+      refreshDatos()
+    }
+  }
+
+  const setManyAttendance = async (estado: string) => {
+    if (!datos.equipo || !dateKey || !writable) return
+    setAtt((prev) => ({ ...prev, [dateKey]: Object.fromEntries(players.map((p) => [p.id, estado])) }))
+    try {
+      await api.put(`/equipos/${datos.equipo.id}/asistencias`, {
+        fecha: dateKey,
+        registros: players.map((p) => ({ jugadorId: p.id, estado })),
+      })
+    } catch {
+      notify('No se pudo guardar la asistencia')
+      setAtt(buildAttMap(datos.asistencias))
+      refreshDatos()
     }
   }
 
@@ -131,11 +154,11 @@ export function SesionDetalle() {
           {writable && <button type="button" className="btn btn-sm btn-danger" onClick={() => void remove()}><Trash2 size={14} /> Eliminar</button>}
         </div>
       </div>
-      <PageHeader title={`Sesión ${session.numero || ''} · ${fd(session.fecha)}`} subtitle={`${session.tareas?.length || 0} tareas planificadas`} />
+      <PageHeader title={`Sesión ${session.numero || ''} · ${fd(session.fecha)}`} />
 
       <div className="panel">
         <h3>Encabezado</h3>
-        <div className="grid gap-3 md:grid-cols-3">
+        <div className="section-grid grid-3">
           <div>
             <Field label="Temporada"><input className="input" disabled={!writable} defaultValue={session.temporada || ''} onBlur={(e) => void save({ temporada: e.target.value })} /></Field>
             <Field label="Mesociclo"><input className="input" disabled={!writable} defaultValue={session.meso || ''} onBlur={(e) => void save({ meso: e.target.value })} /></Field>
@@ -153,7 +176,7 @@ export function SesionDetalle() {
 
       <div className="panel mt-3">
         <h3>La sesión</h3>
-        <div className="grid gap-3 md:grid-cols-3">
+        <div className="section-grid grid-3">
           {(session.tareas || []).map((t, i) => (
             <div key={i} className="rounded-xl border p-3" style={{ borderColor: 'var(--line)', background: 'color-mix(in srgb, var(--surface-fg) 4%, transparent)' }}>
               <div className="mb-2 flex items-center justify-between gap-2">
@@ -166,7 +189,7 @@ export function SesionDetalle() {
               <Field label="Contenidos" className="field-wide"><input className="input" disabled={!writable} defaultValue={t.contenidos || ''} onBlur={(e) => setTask(i, 'contenidos', e.target.value)} /></Field>
               <Field label="Tarea" className="field-wide"><input className="input" disabled={!writable} defaultValue={t.tarea || ''} onBlur={(e) => setTask(i, 'tarea', e.target.value)} /></Field>
               <div className="mb-2">
-                {t.foto && <img src={t.foto} alt={`Foto de la tarea ${i + 1}`} className="mb-1 max-h-40 w-full rounded-lg object-contain" style={{ background: '#000' }} />}
+                {t.foto && <a href={t.foto} target="_blank" rel="noopener" className="mb-1 block"><img src={t.foto} alt={`Foto de la tarea ${i + 1}`} className="max-h-40 w-full rounded-lg object-contain" style={{ background: '#000' }} /></a>}
                 {writable && (
                   <div className="flex flex-wrap gap-2">
                     <label className="btn btn-sm">
@@ -202,31 +225,19 @@ export function SesionDetalle() {
         <h3>Jugadores · {fd(session.fecha)}</h3>
         {!dateKey ? <p className="muted text-sm">Cargá una fecha para pasar lista.</p> : (
           <>
-            <div className="mb-2 flex flex-wrap gap-1.5">
-              {Object.entries(CODES).map(([k, v]) => <span key={k} className="chip">{k} ({v})</span>)}
+            <AttendanceLegend />
+            <div className="mt-3">
+              <AttendanceList
+                players={players}
+                att={att}
+                date={dateKey}
+                writable={writable}
+                lesions={datos.lesiones}
+                onSet={(pid, code) => void setAttendance(pid, (att[dateKey]?.[pid] || '') === code ? '' : code)}
+                onAll={() => void setManyAttendance('A')}
+                onClear={() => void setManyAttendance('')}
+              />
             </div>
-            {players.map((p) => {
-              const current = att[dateKey]?.[p.id] || ''
-              return (
-                <div key={p.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 border-b py-1.5" style={{ borderColor: 'var(--line)' }}>
-                  <span className="truncate text-sm">{p.nombre}</span>
-                  <div className="flex gap-1.5">
-                    {Object.keys(CODES).map((code) => (
-                      <button
-                        key={code}
-                        type="button"
-                        className={`attendance-pill ${code} ${current === code ? 'on' : ''}`}
-                        disabled={!writable}
-                        onClick={() => void setAttendance(p.id, current === code ? '' : code)}
-                        aria-label={`${CODES[code]} ${p.nombre}`}
-                      >
-                        {code}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              )
-            })}
           </>
         )}
 

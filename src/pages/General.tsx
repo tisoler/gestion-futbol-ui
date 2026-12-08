@@ -5,13 +5,22 @@ import { useApp } from '../contexts/app-context'
 import { useToast } from '../components/Toast'
 import { Field, PageHeader } from '../components/ui'
 import { api } from '../lib/api'
-import { fx, sortedPlayers } from '../lib/calculos'
-import { PERMISSION_CATALOG, Permissions } from '../constantes'
+import { activeInj, attStats, buildAttMap, fx, result, sortedPlayers, today } from '../lib/calculos'
+import { LINES, PERMISSION_CATALOG, Permissions, posShort } from '../constantes'
 import { contrastLabel, isDark, paletteCss, PRESET_PALETTES } from '../lib/theme'
-import type { ClubPalette } from '../types'
+import type { ClubPalette, DatosEquipo } from '../types'
+
+const CAT_SUG = ['Primera', 'Reserva', 'Cuarta', 'Quinta', 'Sexta', 'Séptima', 'Octava', 'Novena', 'Décima']
+
+interface TeamStats {
+  n: number
+  pct: number
+  inj: number
+  M: { G: number; E: number; P: number }
+}
 
 export default function General() {
-  const { datos, club, equipo, equipos, demo, can, palette, updatePalette, updateClub, createEquipo, refreshDatos, setEquipoId, base } = useApp()
+  const { datos, club, equipo, equipos, demo, can, palette, updatePalette, updateClub, createEquipo, refreshDatos, refreshEquipos, setEquipoId, base } = useApp()
   const { notify } = useToast()
   const [nextPalette, setNextPalette] = useState<ClubPalette>(palette)
   const [savingPalette, setSavingPalette] = useState(false)
@@ -19,10 +28,56 @@ export default function General() {
   const [newTeam, setNewTeam] = useState({ nombre: '', temporada: equipo?.temporada || String(new Date().getFullYear()), entrenador: '', preparadorFisico: '', cancha: '' })
   const [creatingTeam, setCreatingTeam] = useState(false)
   const [importing, setImporting] = useState(false)
+  const [importText, setImportText] = useState('')
+  const [teamStats, setTeamStats] = useState<Record<number, TeamStats>>({})
 
   useEffect(() => {
     setNextPalette(palette)
   }, [palette.primary, palette.secondary, palette.surface]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    if (!datos || !equipo) return
+    let cancelled = false
+    const compute = (data: DatosEquipo): TeamStats => {
+      const players = sortedPlayers(data.jugadores)
+      const att = buildAttMap(data.asistencias)
+      const ym = today().slice(0, 7)
+      let A = 0
+      let days = 0
+      players.forEach((p) => {
+        const st = attStats(att, p.id, ym)
+        A += st.A
+        days = st.days
+      })
+      const M = { G: 0, E: 0, P: 0 }
+      data.partidos.forEach((m) => {
+        const r = result(m)
+        if (r) M[r]++
+      })
+      return {
+        n: players.length,
+        pct: days && players.length ? (A / (players.length * days)) * 100 : NaN,
+        inj: activeInj(data.lesiones).length,
+        M,
+      }
+    }
+    const run = async () => {
+      const entries = await Promise.all(equipos.map(async (e) => {
+        if (e.id === equipo.id) return [e.id, compute(datos)] as const
+        try {
+          const { data } = await api.get<DatosEquipo>(`/equipos/${e.id}/datos`)
+          return [e.id, compute(data)] as const
+        } catch {
+          return [e.id, null] as const
+        }
+      }))
+      if (!cancelled) {
+        setTeamStats(Object.fromEntries(entries.filter((entry): entry is readonly [number, TeamStats] => entry[1] !== null)))
+      }
+    }
+    void run()
+    return () => { cancelled = true }
+  }, [equipos, equipo, datos])
 
   if (!datos || !club || !equipo) return null
   const players = sortedPlayers(datos.jugadores)
@@ -61,11 +116,11 @@ export default function General() {
     }
   }
 
-  const addTeam = async () => {
-    if (!newTeam.nombre.trim()) return
+  const addTeam = async (nombre = newTeam.nombre) => {
+    if (!nombre.trim()) return
     setCreatingTeam(true)
     try {
-      await createEquipo(newTeam)
+      await createEquipo({ ...newTeam, nombre })
       setNewTeam({ nombre: '', temporada: newTeam.temporada, entrenador: '', preparadorFisico: '', cancha: '' })
       notify('Equipo creado')
     } catch {
@@ -85,15 +140,26 @@ export default function General() {
     URL.revokeObjectURL(url)
   }
 
-  const importar = async (file: File) => {
-    if (!window.confirm('La copia reemplaza TODO el contenido deportivo de este equipo. ¿Continuar?')) return
+  const renameTeam = async (id: number, nombre: string) => {
+    if (!canTeam || !nombre.trim()) return
+    try {
+      await api.patch(`/equipos/${id}`, { nombre })
+      refreshEquipos()
+      if (id === equipo.id) refreshDatos()
+      notify('Categoría actualizada')
+    } catch {
+      notify('No se pudo actualizar la categoría')
+    }
+  }
+
+  const importarData = async (data: unknown) => {
     setImporting(true)
     try {
-      const text = await file.text()
-      const data = JSON.parse(text)
       await api.post(`/equipos/${equipo.id}/importar`, data)
       refreshDatos()
+      refreshEquipos()
       notify('Copia importada')
+      setImportText('')
     } catch {
       notify('No se pudo importar la copia')
     } finally {
@@ -101,46 +167,96 @@ export default function General() {
     }
   }
 
+  const importar = async (file: File) => {
+    if (!window.confirm('La copia reemplaza TODO el contenido deportivo de este equipo. ¿Continuar?')) return
+    try {
+      const text = await file.text()
+      await importarData(JSON.parse(text))
+    } catch {
+      notify('El archivo no tiene un JSON válido')
+    }
+  }
+
+  const importarTexto = async () => {
+    if (!importText.trim()) return
+    try {
+      await importarData(JSON.parse(importText))
+    } catch {
+      notify('El texto pegado no tiene un JSON válido')
+    }
+  }
+
   const counts: Record<string, number> = {}
-  players.forEach((p) => { if (p.posicion) counts[p.posicion] = (counts[p.posicion] || 0) + 1 })
+  players.forEach((p) => { const line = posShort(p.posicion); if (line) counts[line] = (counts[line] || 0) + 1 })
   const avgAge = players.length ? players.reduce((s, p) => s + (p.nacimiento ? new Date().getFullYear() - new Date(p.nacimiento).getFullYear() : 0), 0) / players.length : NaN
   const avgHeight = players.length ? players.reduce((s, p) => s + (Number(p.altura) || 0), 0) / players.length : NaN
-  const byPos = Object.entries(counts).map(([l, v]) => ({ l, v })).sort((a, b) => b.v - a.v)
+  const byPos = LINES.map((l) => ({ l, v: counts[l] || 0 })).filter((x) => x.v > 0)
+  const have = equipos.map((e) => e.nombre.toLowerCase())
+  const sug = CAT_SUG.filter((n) => !have.includes(n.toLowerCase()))
 
   return (
     <>
-      <PageHeader title="Datos generales" subtitle="Equipo, categorías, identidad visual y copia de seguridad." />
+      <PageHeader title="Datos generales" />
 
       <div className="panel">
-        <h3>Equipos y categorías</h3>
-        <p className="muted mb-3 text-sm">Cada equipo/categoría tiene su propio plantel, asistencias, lesiones, evaluaciones, sesiones y partidos. El DT puede crear equipos; sólo el admin puede crear clubes.</p>
-        <div className="grid gap-2">
-          {equipos.map((e) => (
-            <div key={e.id} className={`flex flex-wrap items-center justify-between gap-2 rounded-lg border p-3 ${e.id === equipo.id ? 'border-[var(--accent)]' : ''}`} style={{ borderColor: e.id === equipo.id ? 'var(--accent)' : 'var(--line)', background: e.id === equipo.id ? 'var(--accent-soft)' : 'transparent' }}>
-              <div>
-                <b>{e.nombre}</b> <span className="muted text-xs">· {e.temporada} {e.entrenador ? `· ${e.entrenador}` : ''}</span>
+        <h3>Categorías</h3>
+        <p className="muted mb-3 text-sm">Cada categoría tiene su propio plantel, asistencias, lesiones, evaluaciones, sesiones y partidos. El DT puede crear equipos; sólo el admin puede crear clubes.</p>
+        {equipos.map((e) => {
+          const active = e.id === equipo.id
+          const st = teamStats[e.id]
+          return (
+            <div key={e.id} className={`crow${active ? ' on' : ''}`}>
+              <input
+                className="input"
+                defaultValue={e.nombre}
+                disabled={!canTeam}
+                onBlur={(ev) => void renameTeam(e.id, ev.target.value)}
+                aria-label="Nombre de la categoría"
+              />
+              <div className="cst">
+                <span><b>{st?.n ?? '—'}</b> jugadores</span>
+                <span><b>{st ? `${st.M.G}-${st.M.E}-${st.M.P}` : '—'}</b> G-E-P</span>
+                <span><b>{st?.inj ?? '—'}</b> lesionados</span>
+                <span><b>{st && Number.isFinite(st.pct) ? `${fx(st.pct, 0)}%` : '—'}</b> asistencia del mes</span>
               </div>
               <div className="flex items-center gap-2">
-                {e.id === equipo.id ? <span className="chip chip-accent">Activo</span> : <button type="button" className="btn btn-sm" onClick={() => setEquipoId(e.id)}>Abrir</button>}
-                {canTeam && e.id !== equipo.id && (
-                  <button type="button" className="btn btn-sm btn-danger" onClick={async () => { if (window.confirm(`¿Eliminar ${e.nombre}?`)) { await api.delete(`/equipos/${e.id}`); notify('Equipo eliminado'); location.reload() } }}>Eliminar</button>
+                {active ? <span className="chip chip-accent">Activa</span> : <button type="button" className="btn btn-sm" onClick={() => setEquipoId(e.id)}>Abrir</button>}
+                {canTeam && equipos.length > 1 && (
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-danger"
+                    onClick={async () => {
+                      if (!window.confirm(`¿Eliminar ${e.nombre}?`)) return
+                      await api.delete(`/equipos/${e.id}`)
+                      refreshEquipos()
+                      notify('Categoría eliminada')
+                    }}
+                    aria-label={`Eliminar ${e.nombre}`}
+                  >
+                    Eliminar
+                  </button>
                 )}
               </div>
             </div>
-          ))}
-        </div>
+          )
+        })}
         {canTeam && (
-          <div className="mt-3 grid gap-2 md:grid-cols-5">
-            <input className="input" placeholder="Nueva categoría (Primera, Reserva, Cuarta…)" value={newTeam.nombre} onChange={(e) => setNewTeam({ ...newTeam, nombre: e.target.value })} />
-            <input className="input" placeholder="Temporada" value={newTeam.temporada} onChange={(e) => setNewTeam({ ...newTeam, temporada: e.target.value })} />
-            <input className="input" placeholder="Entrenador" value={newTeam.entrenador} onChange={(e) => setNewTeam({ ...newTeam, entrenador: e.target.value })} />
-            <input className="input" placeholder="Preparador físico" value={newTeam.preparadorFisico} onChange={(e) => setNewTeam({ ...newTeam, preparadorFisico: e.target.value })} />
-            <button type="button" className="btn btn-primary" onClick={() => void addTeam()} disabled={creatingTeam || !newTeam.nombre.trim()}><Plus size={15} /> Agregar equipo</button>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <input className="input max-w-[340px]" placeholder="Nueva categoría (Primera, Reserva, Cuarta…)" value={newTeam.nombre} onChange={(e) => setNewTeam({ ...newTeam, nombre: e.target.value })} />
+            <button type="button" className="btn btn-primary" onClick={() => void addTeam()} disabled={creatingTeam || !newTeam.nombre.trim()}>+ Agregar categoría</button>
+          </div>
+        )}
+        {sug.length > 0 && canTeam && (
+          <div className="mt-2.5 flex flex-wrap items-center gap-2">
+            <span className="muted text-[0.85rem]">Agregar rápido:</span>
+            {sug.map((n) => (
+              <button key={n} type="button" className="btn btn-sm" onClick={() => void addTeam(n)}>{n}</button>
+            ))}
           </div>
         )}
       </div>
 
-      <div className="mt-3 grid gap-3 lg:grid-cols-2">
+      <div className="section-grid grid-2 mt-3.5">
         <div className="panel">
           <h3>Equipo · {equipo.nombre}</h3>
           <Field label="Club"><input className="input" value={club.nombre} disabled={!canClub} onChange={(e) => { setClubForm({ ...clubForm, nombre: e.target.value }); void updateClub({ nombre: e.target.value }) }} /></Field>
@@ -168,25 +284,48 @@ export default function General() {
           )) : <p className="muted text-sm">Sin jugadores.</p>}
           <div className="mt-3 flex flex-wrap gap-2">
             <Link to={`${base}/jugadores`} className="btn btn-sm"><Users size={14} /> Ver plantel</Link>
-            <button type="button" className="btn btn-sm" onClick={download}><Download size={14} /> Descargar copia</button>
-            {canTeam && (
-              <label className="btn btn-sm">
-                <Plus size={14} /> {importing ? 'Importando...' : 'Importar copia'}
-                <input
-                  type="file"
-                  accept=".json,application/json"
-                  hidden
-                  disabled={importing}
-                  onChange={(e) => {
-                    const file = e.target.files?.[0]
-                    if (file) void importar(file)
-                    e.target.value = ''
-                  }}
-                />
-              </label>
-            )}
           </div>
-          <p className="muted mt-2 text-xs">La copia descarga todos los datos del equipo en JSON. Importar reemplaza el contenido deportivo del equipo actual.</p>
+        </div>
+      </div>
+
+      <div className="panel mt-3">
+        <h3>Copia de seguridad · equipo actual</h3>
+        <p className="muted mb-3 text-sm">Los datos viven en PostgreSQL. Descargá una copia JSON para guardarla o importala en otro equipo. La importación reemplaza el contenido deportivo del equipo actual.</p>
+        <div className="flex flex-wrap gap-2">
+          <button type="button" className="btn btn-primary" onClick={download}><Download size={14} /> Descargar copia</button>
+          {canTeam && (
+            <label className="btn">
+              <Plus size={14} /> {importing ? 'Importando...' : 'Importar archivo'}
+              <input
+                type="file"
+                accept=".json,application/json"
+                hidden
+                disabled={importing}
+                onChange={(e) => {
+                  const file = e.target.files?.[0]
+                  if (file) void importar(file)
+                  e.target.value = ''
+                }}
+              />
+            </label>
+          )}
+        </div>
+        <div className="mt-3">
+          <label className="muted text-sm" htmlFor="import-text">Pegar una copia para importar</label>
+          <textarea
+            id="import-text"
+            className="textarea mt-1.5"
+            rows={3}
+            value={importText}
+            onChange={(e) => setImportText(e.target.value)}
+            placeholder='{"version":1,"jugadores":[…] }'
+            disabled={!canTeam}
+          />
+          {canTeam && (
+            <button type="button" className="btn mt-2" onClick={() => void importarTexto()} disabled={importing || !importText.trim()}>
+              Importar texto
+            </button>
+          )}
         </div>
       </div>
 

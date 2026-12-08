@@ -1,5 +1,6 @@
 import { Loader2 } from 'lucide-react'
 import type { CSSProperties, ReactNode } from 'react'
+import { POS, type LineupSlot } from '../constantes'
 import { fx } from '../lib/calculos'
 
 export function Spinner({ label = 'Cargando...' }: { label?: string }) {
@@ -143,7 +144,7 @@ export function LineChart({
 export function RadarChart({
   axes,
   series,
-  size = 320,
+  size = 500,
 }: {
   axes: string[]
   series: { vals: number[]; color: string }[]
@@ -158,14 +159,14 @@ export function RadarChart({
   const ang = (i: number) => ((-90 + (360 * i) / n) * Math.PI) / 180
   const pt = (i: number, r: number) => [cx + r * Math.cos(ang(i)), cy + r * Math.sin(ang(i))]
   return (
-    <svg viewBox={`0 0 ${W} ${H}`} className="h-auto w-full" style={{ maxWidth: size }} role="img" aria-label="Perfil de capacidades">
+    <svg viewBox={`0 0 ${W} ${H}`} width="100%" style={{ maxWidth: size }} role="img" aria-label="Perfil del jugador">
       {[0.25, 0.5, 0.75, 1].map((r) => (
         <polygon
           key={r}
           points={axes.map((_, i) => pt(i, R * r).map((v) => v.toFixed(1)).join(',')).join(' ')}
-          fill="none"
+          fill={r === 1 ? 'color-mix(in srgb, var(--surface-fg) 4%, transparent)' : 'none'}
           stroke="var(--chart-grid)"
-          strokeWidth={1}
+          strokeWidth={r === 1 ? 1.4 : 1}
         />
       ))}
       {axes.map((_, i) => {
@@ -175,22 +176,27 @@ export function RadarChart({
       {series.map((s, si) => {
         const pts = s.vals.map((v, i) => pt(i, (R * Math.max(0, Math.min(10, Number.isFinite(v) ? v : 0))) / 10))
         return (
-          <polygon
-            key={si}
-            points={pts.map((p) => p.map((v) => v.toFixed(1)).join(',')).join(' ')}
-            fill={s.color}
-            fillOpacity={si === 0 ? 0.2 : 0.1}
-            stroke={s.color}
-            strokeWidth={2}
-          />
+          <g key={si}>
+            <polygon
+              points={pts.map((p) => p.map((v) => v.toFixed(1)).join(',')).join(' ')}
+              fill={s.color}
+              fillOpacity={0.26}
+              stroke={s.color}
+              strokeWidth={2.5}
+              strokeLinejoin="round"
+            />
+            {pts.map((p, i) => (
+              <circle key={i} cx={p[0]} cy={p[1]} r={3.6} fill={s.color} stroke="#000" strokeWidth={0.8} />
+            ))}
+          </g>
         )
       })}
       {axes.map((a, i) => {
-        const q = pt(i, R + 20)
+        const q = pt(i, R + 18)
         const anchor = q[0] < cx - 8 ? 'end' : q[0] > cx + 8 ? 'start' : 'middle'
         const v = series[0]?.vals[i]
         return (
-          <text key={a} x={q[0]} y={q[1] + 4} textAnchor={anchor} fontSize={11} fontWeight={600} fill="var(--surface-fg)">
+          <text key={a} x={q[0]} y={q[1] + 4} textAnchor={anchor} fontSize={13} fontWeight={600} fill="var(--surface-fg)">
             {a}{Number.isFinite(v) ? ` ${fx(v, 1)}` : ''}
           </text>
         )
@@ -228,27 +234,58 @@ export function Ring({ value, max, label, text }: { value: number; max: number; 
 }
 
 export function Pitch({ position }: { position?: string | null }) {
-  const pos = [
-    ['Arquero', 8, 40],
-    ['Defensor central', 26, 40],
-    ['Lateral derecho', 30, 66],
-    ['Lateral izquierdo', 30, 14],
-    ['Volante central', 50, 40],
-    ['Volante derecho', 58, 64],
-    ['Volante izquierdo', 58, 16],
-    ['Volante ofensivo', 72, 40],
-    ['Extremo derecho', 84, 66],
-    ['Extremo izquierdo', 84, 14],
-    ['Delantero', 98, 40],
-  ].find((p) => p[0] === position) as [string, number, number] | undefined
+  const pos = POS.find((p) => p[0] === position)
+  const field = { stroke: '#cfd8d2', strokeWidth: 0.8, fill: 'none' }
   return (
-    <svg viewBox="0 0 120 100" className="pitch h-auto w-full max-w-[230px]" role="img" aria-label={`Posición ${position || 'sin definir'}`}>
-      <rect x="2" y="2" width="116" height="96" rx="2" fill="none" stroke="var(--surface-muted)" strokeWidth="0.7" />
-      <line x1="60" y1="2" x2="60" y2="98" stroke="var(--surface-muted)" strokeWidth="0.6" />
-      <circle cx="60" cy="50" r="11" fill="none" stroke="var(--surface-muted)" strokeWidth="0.6" />
-      <rect x="2" y="28" width="16" height="44" fill="none" stroke="var(--surface-muted)" strokeWidth="0.6" />
-      <rect x="102" y="28" width="16" height="44" fill="none" stroke="var(--surface-muted)" strokeWidth="0.6" />
-      {pos && <circle cx={pos[2]} cy={pos[1]} r="4.4" fill="var(--accent)" stroke="#000" strokeWidth="1" />}
+    <svg viewBox="0 0 120 80" className="pitch h-auto w-full max-w-[230px]" role="img" aria-label={position || 'Sin posición'}>
+      <rect x="1" y="1" width="118" height="78" fill="#1b1112" stroke="#cfd8d2" strokeWidth=".8" />
+      <line x1="60" y1="1" x2="60" y2="79" {...field} />
+      <circle cx="60" cy="40" r="9" {...field} />
+      <rect x="1" y="22" width="16" height="36" {...field} />
+      <rect x="103" y="22" width="16" height="36" {...field} />
+      <rect x="1" y="32" width="5" height="16" {...field} />
+      <rect x="114" y="32" width="5" height="16" {...field} />
+      {pos && <circle cx={pos[3]} cy={pos[4]} r="4.4" fill="var(--accent)" stroke="#000" strokeWidth="1" />}
+    </svg>
+  )
+}
+
+export function LineupPitch({
+  slots,
+  selected,
+  players,
+}: {
+  slots: LineupSlot[]
+  selected: Record<string, number | null>
+  players: { id: number; nombre: string; numero: number | null }[]
+}) {
+  const st = { fill: 'none', stroke: 'rgba(255,255,255,.5)', strokeWidth: 0.6 }
+  return (
+    <svg className="lsvg h-auto w-full" viewBox="0 0 120 80" role="img" aria-label="Alineación inicial">
+      <rect x="1" y="1" width="118" height="78" rx="3" fill="#1b1112" stroke="rgba(255,255,255,.5)" strokeWidth="0.7" />
+      <line x1="60" y1="1" x2="60" y2="79" {...st} />
+      <circle cx="60" cy="40" r="9" {...st} />
+      <rect x="1" y="22" width="16" height="36" {...st} />
+      <rect x="103" y="22" width="16" height="36" {...st} />
+      {slots.map((slot, i) => {
+        const player = players.find((p) => p.id === selected[String(i)])
+        if (!player) {
+          return (
+            <g key={i}>
+              <circle cx={slot.x} cy={slot.y} r="5" fill="rgba(255,255,255,.06)" stroke="rgba(255,255,255,.5)" strokeWidth="0.7" strokeDasharray="1.6 1.2" />
+              <text x={slot.x} y={slot.y + 1.4} textAnchor="middle" fill="rgba(255,255,255,.6)" fontSize="4" fontWeight="600">{i + 1}</text>
+            </g>
+          )
+        }
+        const surname = (player.nombre || '').trim().split(/\s+/).slice(-1)[0] || ''
+        return (
+          <g key={i}>
+            <circle cx={slot.x} cy={slot.y} r="5" fill="var(--accent)" stroke="#fff" strokeWidth="0.9" />
+            <text x={slot.x} y={slot.y + 1.7} textAnchor="middle" fill="#fff" fontSize="4.6" fontWeight="700">{player.numero || ''}</text>
+            <text x={slot.x} y={slot.y + 9.4} textAnchor="middle" fill="#fff" fontSize="3.3" fontWeight="600">{surname}</text>
+          </g>
+        )
+      })}
     </svg>
   )
 }

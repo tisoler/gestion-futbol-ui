@@ -27,24 +27,31 @@ export default function Comparar() {
   const activeA = activeInj(datos.lesiones).some((i) => i.idJugador === A.id)
   const activeB = activeInj(datos.lesiones).some((i) => i.idJugador === B.id)
 
-  const rows: { label: string; a: number; b: number; fmt?: (n: number) => string; lower?: boolean }[] = [
-    { label: 'Edad', a: age(A.nacimiento), b: age(B.nacimiento), fmt: (n) => `${n}` },
-    { label: 'Altura (cm)', a: num(A.altura), b: num(B.altura), fmt: (n) => fx(n, 0) },
-    { label: 'Peso (kg)', a: num(A.peso), b: num(B.peso), fmt: (n) => fx(n, 1) },
+  const rows: {
+    label: string
+    a: number
+    b: number
+    fmt: (n: number) => string
+    lower?: boolean
+    neutral?: boolean
+  }[] = [
     { label: 'Promedio general', a: general(A), b: general(B), fmt: f1 },
-    { label: 'Técnica', a: cap(A, 'tc'), b: cap(B, 'tc'), fmt: f1 },
-    { label: 'Física', a: cap(A, 'fi'), b: cap(B, 'fi'), fmt: f1 },
-    { label: 'Táctica', a: cap(A, 'ta'), b: cap(B, 'ta'), fmt: f1 },
-    { label: 'Psíquica', a: num(A.psiquica), b: num(B.psiquica), fmt: f1 },
+    { label: 'Capacidad técnica', a: cap(A, 'tc'), b: cap(B, 'tc'), fmt: f1 },
+    { label: 'Capacidad física', a: cap(A, 'fi'), b: cap(B, 'fi'), fmt: f1 },
+    { label: 'Capacidad táctica', a: cap(A, 'ta'), b: cap(B, 'ta'), fmt: f1 },
+    { label: 'Aptitud psíquica', a: num(A.psiquica), b: num(B.psiquica), fmt: f1 },
     { label: 'Personalidad', a: num(A.personalidad), b: num(B.personalidad), fmt: f1 },
-    { label: 'Asistencia %', a: sa.pct, b: sb.pct, fmt: (n) => `${fx(n, 0)}%` },
-    { label: 'Partidos', a: ma.pj, b: mb.pj, fmt: (n) => fx(n, 0) },
+    { label: 'Asistencia', a: sa.pct, b: sb.pct, fmt: (n) => `${fx(n, 0)}%` },
+    { label: 'Partidos jugados', a: ma.pj, b: mb.pj, fmt: (n) => fx(n, 0) },
     { label: 'Minutos', a: ma.min, b: mb.min, fmt: (n) => fx(n, 0) },
     { label: 'Goles', a: ma.g, b: mb.g, fmt: (n) => fx(n, 0) },
-    { label: 'Asistencias', a: ma.a, b: mb.a, fmt: (n) => fx(n, 0) },
+    { label: 'Asistencias (gol)', a: ma.a, b: mb.a, fmt: (n) => fx(n, 0) },
     { label: 'Amarillas', a: ma.am, b: mb.am, fmt: (n) => fx(n, 0), lower: true },
     { label: 'Rojas', a: ma.ro, b: mb.ro, fmt: (n) => fx(n, 0), lower: true },
     { label: 'Lesiones', a: injA, b: injB, fmt: (n) => fx(n, 0), lower: true },
+    { label: 'Edad', a: age(A.nacimiento), b: age(B.nacimiento), fmt: (n) => fx(n, 0), neutral: true },
+    { label: 'Peso (kg)', a: num(A.peso), b: num(B.peso), fmt: (n) => fx(n, 0), neutral: true },
+    { label: 'Altura (cm)', a: num(A.altura), b: num(B.altura), fmt: (n) => fx(n, 0), neutral: true },
   ]
 
   const sel = (value: number, onChange: (id: number) => void) => (
@@ -55,13 +62,19 @@ export default function Comparar() {
 
   return (
     <>
-      <PageHeader title="Comparar jugadores" subtitle="Cara a cara de promedios, capacidades, asistencia y producción." />
-      <div className="grid gap-3 lg:grid-cols-2">
+      <PageHeader title="Comparar jugadores" />
+      <div className="grid gap-3 md:grid-cols-2">
         <div className="panel">
           <h3>Perfil</h3>
-          <div className="mb-2 grid gap-2 sm:grid-cols-2">
-            <label><span className="tag mb-1">Jugador A</span>{sel(A.id, setAId)}</label>
-            <label><span className="tag mb-1">Jugador B</span>{sel(B.id, setBId)}</label>
+          <div className="section-grid grid-2 mb-2" style={{ gap: '10px' }}>
+            <label className="block min-w-0">
+              <span className="tag mb-1" style={{ color: 'var(--accent)' }}>Jugador A</span>
+              {sel(A.id, setAId)}
+            </label>
+            <label className="block min-w-0">
+              <span className="tag mb-1">Jugador B</span>
+              {sel(B.id, setBId)}
+            </label>
           </div>
           <div className="flex justify-center">
             <RadarChart
@@ -86,13 +99,14 @@ export default function Comparar() {
               <thead><tr><th></th><th>{A.nombre}</th><th>{B.nombre}</th></tr></thead>
               <tbody>
                 {rows.map((r) => {
-                  const betterA = r.lower ? r.a < r.b : r.a > r.b
-                  const betterB = r.lower ? r.b < r.a : r.b > r.a
+                  const comparable = !r.neutral && Number.isFinite(r.a) && Number.isFinite(r.b) && r.a !== r.b
+                  const betterA = comparable && (r.lower ? r.a < r.b : r.a > r.b)
+                  const betterB = comparable && (r.lower ? r.b < r.a : r.b > r.a)
                   return (
                     <tr key={r.label}>
-                      <td data-label="Métrica" className="muted">{r.label}</td>
-                      <td data-label={A.nombre} className={`num ${betterA ? 'font-bold' : ''}`}>{r.fmt ? r.fmt(r.a) : fx(r.a, 1)}{betterA ? ' ▲' : ''}</td>
-                      <td data-label={B.nombre} className={`num ${betterB ? 'font-bold' : ''}`}>{r.fmt ? r.fmt(r.b) : fx(r.b, 1)}{betterB ? ' ▲' : ''}</td>
+                      <td data-label="" className="muted">{r.label}</td>
+                      <td data-label={A.nombre} className={`num ${betterA ? 'font-bold' : ''}`}>{r.fmt(r.a)}{betterA ? ' ▲' : ''}</td>
+                      <td data-label={B.nombre} className={`num ${betterB ? 'font-bold' : ''}`}>{r.fmt(r.b)}{betterB ? ' ▲' : ''}</td>
                     </tr>
                   )
                 })}

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Download, Plus } from 'lucide-react'
+import { Download } from 'lucide-react'
 import { useApp } from '../contexts/app-context'
 import { useToast } from '../components/Toast'
 import { Bars, LineChart, PageHeader } from '../components/ui'
@@ -7,7 +7,7 @@ import { api } from '../lib/api'
 import {
   age, fd, fx, latestMain, parseRec, sortedPlayers, today,
 } from '../lib/calculos'
-import { Permissions, TESTS, type TestDef } from '../constantes'
+import { Permissions, TESTS, posShort, type TestDef } from '../constantes'
 import type { Evaluacion } from '../types'
 
 function EvalRow({
@@ -18,7 +18,7 @@ function EvalRow({
   writable,
   onSave,
 }: {
-  player: { id: number; nombre: string; peso: number | null; altura: number | null; nacimiento: string | null }
+  player: { id: number; nombre: string; posicion: string | null; peso: number | null; altura: number | null; nacimiento: string | null }
   test: TestDef
   fecha: string
   evaluacion: Evaluacion | undefined
@@ -32,6 +32,8 @@ function EvalRow({
   return (
     <tr>
       <td data-label="Jugador" className="whitespace-nowrap font-semibold">{player.nombre}</td>
+      <td data-label="Puesto" className="whitespace-nowrap">{posShort(player.posicion)}</td>
+      <td data-label="Edad" className="num">{player.nacimiento ? age(player.nacimiento) : '—'}</td>
       <td data-label="Peso" className="num">{player.peso ?? '—'}</td>
       <td data-label="Altura" className="num">{player.altura ?? '—'}</td>
       {test.campos.map((f) => (
@@ -41,6 +43,7 @@ function EvalRow({
             type="text"
             inputMode={(f as { t?: string }).t === 'text' ? 'text' : 'decimal'}
             disabled={!writable}
+            style={{ minWidth: 66 }}
             value={values[f.k] ?? ''}
             placeholder={(f as { ph?: string }).ph}
             onChange={(e) => setValues((v) => ({ ...v, [f.k]: e.target.value }))}
@@ -88,8 +91,6 @@ export default function Evaluaciones() {
   }
 
   const latest = latestMain(datos.evaluaciones, test)
-  const labels = (test.campos.concat(test.calculados as never[])).map((f) => f.l)
-  void labels
   const mainLabel = ((test.campos as { k: string; l: string }[]).concat(test.calculados as { k: string; l: string }[]).find((f) => f.k === test.main) || { l: '' }).l
   const rows = players.filter((p) => latest[p.id]).map((p) => ({ l: p.nombre, v: latest[p.id].v })).sort((a, b) => (test.hi ? b.v - a.v : a.v - b.v))
   const average = rows.length ? rows.reduce((s, r) => s + r.v, 0) / rows.length : NaN
@@ -120,7 +121,7 @@ export default function Evaluaciones() {
 
   return (
     <>
-      <PageHeader title="Evaluaciones físicas" subtitle="Tests, resultados y evolución individual del plantel." />
+      <PageHeader title="Evaluaciones físicas" />
       <div className="tabs">
         {TESTS.map((t) => (
           <button key={t.id} type="button" className={`tab ${t.id === test.id ? 'active' : ''}`} onClick={() => setTestId(t.id)}>{t.nombre}</button>
@@ -139,10 +140,10 @@ export default function Evaluaciones() {
               <button type="button" className="btn btn-sm" onClick={exportCsv}><Download size={14} /> Exportar</button>
             </div>
             <div className="table-wrap">
-              <table className="table table-wide" style={{ minWidth: 720 }}>
+              <table className="table" style={{ minWidth: 900 }}>
                 <thead>
                   <tr>
-                    <th>Jugador</th><th>Peso</th><th>Altura</th>
+                    <th>Jugador</th><th>Puesto</th><th>Edad</th><th>Peso</th><th>Altura</th>
                     {test.campos.map((f) => <th key={f.k}>{f.l}{(f as { u?: string }).u ? ` (${(f as { u?: string }).u})` : ''}</th>)}
                     {test.calculados.map((c) => <th key={c.k}>{c.l}</th>)}
                   </tr>
@@ -162,16 +163,15 @@ export default function Evaluaciones() {
                 </tbody>
               </table>
             </div>
-            {writable && <p className="muted mt-2 text-xs">Los cálculos se actualizan al salir del campo. Los valores se guardan automáticamente.</p>}
           </div>
 
-          <div className="mt-3 grid gap-3 lg:grid-cols-2">
+          <div className="section-grid grid-2 mt-3.5">
             <div className="panel">
               <h3>Último resultado · {mainLabel}</h3>
               {rows.length ? (
                 <>
                   <p className="muted mb-2 text-xs">Promedio del plantel {fx(average, 2)} · {test.hi ? 'mejor' : 'menor'} {rows[0].l} {fx(rows[0].v, dec)}</p>
-                  <Bars rows={rows} fmt={(n) => fx(n, dec)} />
+                  <Bars rows={rows} fmt={(n) => fx(n, 2)} />
                 </>
               ) : <p className="muted text-sm">Sin resultados cargados para este test.</p>}
             </div>
@@ -181,7 +181,6 @@ export default function Evaluaciones() {
                 {players.map((p) => <option key={p.id} value={p.id}>{p.nombre}</option>)}
               </select>
               <LineChart points={points} decimals={dec} />
-              {!points.length && writable && <button type="button" className="btn btn-sm mt-2" onClick={() => setFecha(today())}><Plus size={14} /> Cargar fecha de hoy</button>}
             </div>
           </div>
         </>

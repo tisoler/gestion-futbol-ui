@@ -120,11 +120,68 @@ export const TIPOS = [
   'Enfermedad', 'Otra',
 ]
 
-export const FORMS: Record<string, string[]> = {
-  '4-4-2': ['Arq.', 'LTD', 'DFC', 'DFC', 'LTI', 'VD', 'VC', 'VC', 'VI', 'DEL', 'DEL'],
-  '4-3-3': ['Arq.', 'LTD', 'DFC', 'DFC', 'LTI', 'VC', 'VC', 'VC', 'ED', 'DEL', 'EI'],
-  '3-5-2': ['Arq.', 'DFC', 'DFC', 'DFC', 'VD', 'VC', 'VO', 'VC', 'VI', 'DEL', 'DEL'],
-  '4-2-3-1': ['Arq.', 'LTD', 'DFC', 'DFC', 'LTI', 'VC', 'VC', 'ED', 'VO', 'EI', 'DEL'],
+export const FORMS: Record<string, number[]> = {
+  '4-4-2': [4, 4, 2],
+  '4-3-3': [4, 3, 3],
+  '4-2-3-1': [4, 2, 3, 1],
+  '3-5-2': [3, 5, 2],
+  '3-4-3': [3, 4, 3],
+  '5-3-2': [5, 3, 2],
+}
+
+export interface LineupSlot {
+  l: string
+  x: number
+  y: number
+}
+
+export function slotLabel(ri: number, nl: number, n: number, k: number): string {
+  if (ri === 0) {
+    return (
+      {
+        3: ['Central izq.', 'Central', 'Central der.'],
+        4: ['Lat. izq.', 'Central izq.', 'Central der.', 'Lat. der.'],
+        5: ['Lat. izq.', 'Central izq.', 'Central', 'Central der.', 'Lat. der.'],
+      }[n] || []
+    )[k] || 'Defensor'
+  }
+  if (ri === nl - 1) {
+    if (n === 1) return 'Delantero'
+    if (n === 2) return k ? 'Delantero der.' : 'Delantero izq.'
+    return ['Extremo izq.', 'Delantero', 'Extremo der.'][k]
+  }
+  if (nl === 4 && ri === 2) {
+    return ['Volante izq.', 'Enganche', 'Volante der.'][k] || 'Volante'
+  }
+  return n === 1
+    ? 'Volante'
+    : n === 2
+      ? k
+        ? 'Volante der.'
+        : 'Volante izq.'
+      : k === 0
+        ? 'Volante izq.'
+        : k === n - 1
+          ? 'Volante der.'
+          : 'Volante'
+}
+
+/** Replica exacta de slotsOf() del HTML original. */
+export function slotsOf(form: string): LineupSlot[] {
+  const rows = FORMS[form] || FORMS['4-4-2']
+  const nl = rows.length
+  const out: LineupSlot[] = [{ l: 'Arquero', x: 8, y: 40 }]
+  rows.forEach((n, ri) => {
+    const x = nl === 1 ? 60 : 28 + (64 * ri) / (nl - 1)
+    for (let k = 0; k < n; k++) {
+      out.push({
+        l: slotLabel(ri, nl, n, k),
+        x: Math.round(x),
+        y: n === 1 ? 40 : Math.round(12 + (56 * k) / (n - 1)),
+      })
+    }
+  })
+  return out
 }
 
 export const MESES = [
