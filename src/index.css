@@ -1,13 +1,16 @@
 @import "tailwindcss";
 
+@theme {
+  --font-body: "Barlow", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-display: "Barlow Condensed", "Arial Narrow", ui-sans-serif, sans-serif;
+}
+
 :root {
   --brand-green: #0f5132;
   --brand-green-bright: #1b7f4b;
   --brand-black: #0b0b0b;
   --brand-white: #ffffff;
   --brand-cream: #f4f1ee;
-  --font-body: "Barlow", ui-sans-serif, system-ui, -apple-system, sans-serif;
-  --font-display: "Barlow Condensed", "Arial Narrow", ui-sans-serif, sans-serif;
 }
 
 * {

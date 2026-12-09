@@ -11,6 +11,7 @@ import {
   HeartPulse,
   Home,
   Info,
+  Instagram,
   KeyRound,
   LogOut,
   Menu,
@@ -21,6 +22,7 @@ import {
   UserCog,
   Users,
   X,
+  Youtube,
   type LucideIcon,
 } from 'lucide-react'
 import { useAuth } from '../contexts/auth-context'
@@ -28,6 +30,7 @@ import { useApp } from '../contexts/app-context'
 import { isDark, paletteCss } from '../lib/theme'
 import { ROLE_LABELS } from '../constantes'
 import { Spinner } from './ui'
+import { AppMark, SOCIAL } from './Brand'
 import { useToast } from './Toast'
 import api from '../lib/api'
 
@@ -90,18 +93,18 @@ function SidebarContent({
     <div className="flex h-full flex-col bg-transparent" style={{ color: 'var(--sidebar-fg)' }}>
       <div className="flex h-16 items-center justify-between border-b px-4" style={{ borderColor: 'var(--sidebar-border)' }}>
         {!collapsed ? (
-          <Link to={base} className="flex min-w-0 items-center gap-2.5" onClick={onNavigate}>
-            <BrandMark club={club} size={34} />
+          <Link to={base} className="flex min-w-0 items-center gap-3" onClick={onNavigate}>
+            <BrandMark club={club} size={48} />
             <span className="min-w-0 leading-tight">
-              <span className="block truncate text-sm font-semibold">{club?.nombre || 'Gestión Deportiva'}</span>
+              <span className="block truncate text-sm font-semibold">{club?.nombre || 'Videoanálisis Fútbol'}</span>
               <span className="block truncate text-[10px] uppercase tracking-[0.2em]" style={{ color: 'var(--sidebar-muted)' }}>
-                {demo ? 'Modo demo' : 'Gestión deportiva'}
+                {demo ? 'Modo demo' : 'Análisis de rendimiento'}
               </span>
             </span>
           </Link>
         ) : (
           <Link to={base} className="mx-auto" onClick={onNavigate}>
-            <BrandMark club={club} size={32} />
+            <BrandMark club={club} size={44} />
           </Link>
         )}
         <button
@@ -258,11 +261,12 @@ function Header({ onOpenMobile }: { onOpenMobile: () => void }) {
           <Menu size={19} />
         </button>
         <Link to={base} className="flex min-w-0 items-center gap-2.5">
-          <BrandMark club={club} size={38} />
-          <span className="hidden min-w-0 leading-tight sm:block">
-            <span className="block truncate text-sm font-semibold tracking-tight">{club?.nombre || 'Gestión Deportiva'}</span>
-            <span className="block truncate text-[10px] uppercase tracking-[0.2em] text-white/70">
-              {equipo ? `${equipo.nombre} · ${equipo.temporada}` : 'Sin equipo'}
+          <AppMark size={50} />
+          <span className="min-w-0 leading-tight">
+            <span className="block truncate font-display text-[12px] font-bold uppercase tracking-[0.05em] sm:text-[14px]">Videoanálisis Fútbol</span>
+            <span className="flex min-w-0 items-center gap-1.5 text-[10px] uppercase tracking-[0.16em] text-white/70">
+              <BrandMark club={club} size={14} />
+              <span className="truncate">{club?.nombre || 'Sin club'}{equipo ? ` · ${equipo.nombre} · ${equipo.temporada}` : ''}</span>
             </span>
           </span>
         </Link>
@@ -451,7 +455,7 @@ export default function Layout() {
           <>
             <div className="fixed inset-0 z-40 bg-black/55 backdrop-blur-sm lg:hidden" onClick={() => setMobileOpen(false)} aria-hidden />
             <aside className="sidebar fixed inset-y-0 left-0 z-50 w-[280px] lg:hidden">
-              <SidebarContent collapsed={false} onToggle={() => {}} onNavigate={() => setMobileOpen(false)} mobile />
+              <SidebarContent collapsed={false} onToggle={() => { }} onNavigate={() => setMobileOpen(false)} mobile />
             </aside>
           </>
         )}
@@ -464,11 +468,25 @@ export default function Layout() {
         </main>
       </div>
       <footer className="app-footer print-hide">
-        <div className="mx-auto flex max-w-[1500px] flex-wrap items-center justify-between gap-2 px-4 py-4 text-xs">
-          <span>Gestión Deportiva · datos del club en PostgreSQL · identidad en Firestore</span>
-          <span className="flex items-center gap-2">
-            <span className="inline-block size-2 rounded-full" style={{ background: 'var(--brand-green-bright)' }} />
-            Verde, negro y blanco de marca
+        <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-1 text-xs">
+          <div className="flex items-center gap-2.5">
+            <AppMark size={48} />
+            <span>
+              <b className="block text-[11px] uppercase tracking-[0.12em] text-white/85">Videoanálisis Fútbol</b>
+              <span className="block text-[10px] text-white/40">Análisis de rendimiento</span>
+            </span>
+          </div>
+          <div className="flex flex-wrap items-center gap-2 text-white/55">
+            <a href={SOCIAL.instagram} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1.5 rounded-md border border-white/10 px-2 py-1.5 hover:bg-white/10 hover:text-white">
+              <Instagram size={14} /> Instagram
+            </a>
+            <a href={SOCIAL.youtube} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1.5 rounded-md border border-white/10 px-2 py-1.5 hover:bg-white/10 hover:text-white">
+              <Youtube size={15} /> YouTube
+            </a>
+          </div>
+          <span className="flex items-center text-[12px] text-white/35">
+            <span className="inline-block size-2 rounded-full mr-2" style={{ background: 'var(--brand-green-bright)' }} />
+            Desarrollo x &nbsp;<a href="https://github.com/tisoler" target="_blank" rel="noopener noreferrer" style={{ color: 'var(--brand-green-bright)' }}>Tisoler</a>
           </span>
         </div>
       </footer>

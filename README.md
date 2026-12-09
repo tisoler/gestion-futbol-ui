@@ -1,4 +1,4 @@
-# Gestión Deportiva — UI
+# Videoanálisis Fútbol — UI
 
 Frontend **React + Vite + TypeScript + Tailwind CSS v4**, basado en la estética del HTML original de U.A.C. (panel oscuro, tipografía Barlow Condensed, KPIs y tablas).
 

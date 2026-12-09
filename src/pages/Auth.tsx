@@ -4,9 +4,10 @@ import {
   createUserWithEmailAndPassword, sendEmailVerification, sendPasswordResetEmail,
   signInWithEmailAndPassword, signInWithPopup, signOut,
 } from 'firebase/auth'
-import { ArrowLeft, CheckCircle2, KeyRound, Loader2, Lock, LogIn, Mail, ShieldCheck, UserPlus } from 'lucide-react'
+import { ArrowLeft, CheckCircle2, Instagram, KeyRound, Loader2, Lock, LogIn, Mail, UserPlus, Youtube } from 'lucide-react'
 import { auth, firebaseConfigured, googleProvider } from '../lib/firebase'
 import { asegurarUsuario } from '../lib/signup'
+import { AppLogo, AppMark, SOCIAL } from '../components/Brand'
 
 export default function AuthPage({ mode }: { mode: 'login' | 'register' }) {
   const [isRegister, setIsRegister] = useState(mode === 'register')
@@ -154,8 +155,7 @@ export default function AuthPage({ mode }: { mode: 'login' | 'register' }) {
         <div className="mx-auto flex h-16 max-w-6xl items-center px-4">
           <Link to="/" className="flex items-center gap-2 text-sm font-semibold text-white/85 hover:text-white"><ArrowLeft size={16} /> Volver al inicio</Link>
           <Link to="/" className="ml-auto flex items-center gap-2">
-            <span className="flex size-8 items-center justify-center rounded-lg bg-[#1b7f4b] text-white"><ShieldCheck size={18} /></span>
-            <b className="text-sm">Gestión Deportiva</b>
+            <AppLogo variant="dark" size={44} withTagline={false} />
           </Link>
         </div>
       </header>
@@ -163,7 +163,7 @@ export default function AuthPage({ mode }: { mode: 'login' | 'register' }) {
         <div className="w-full max-w-[430px]">
           <div className="auth-card overflow-hidden">
             <div className="px-7 pb-3 pt-7 text-center">
-              <span className="mx-auto flex size-14 items-center justify-center rounded-2xl bg-[#1b7f4b] text-white shadow-lg"><ShieldCheck size={30} /></span>
+              <span className="mx-auto flex size-24 items-center justify-center"><AppMark size={124} /></span>
               <h1 className="mt-3 font-display text-2xl font-bold uppercase tracking-wide" style={{ fontFamily: 'var(--font-display)' }}>
                 {isForgot ? 'Recuperar acceso' : isRegister ? 'Crear cuenta' : 'Iniciar sesión'}
               </h1>
@@ -261,7 +261,11 @@ export default function AuthPage({ mode }: { mode: 'login' | 'register' }) {
               </div>
             </div>
           </div>
-          <p className="mt-4 text-center text-[11px] text-white/35">© 2026 Gestión Deportiva · Header verde, contenido de tu club</p>
+          <p className="mt-4 text-center text-[11px] text-white/35">© 2026 Videoanálisis Fútbol · Análisis de rendimiento</p>
+          <div className="mt-3 flex items-center justify-center gap-2">
+            <a href={SOCIAL.instagram} target="_blank" rel="noopener noreferrer" className="rounded-md p-1.5 text-white/35 hover:bg-white/10 hover:text-white" aria-label="Instagram"><Instagram size={15} /></a>
+            <a href={SOCIAL.youtube} target="_blank" rel="noopener noreferrer" className="rounded-md p-1.5 text-white/35 hover:bg-white/10 hover:text-white" aria-label="YouTube"><Youtube size={16} /></a>
+          </div>
         </div>
       </div>
     </div>

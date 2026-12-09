@@ -1,9 +1,9 @@
 import { Link } from 'react-router-dom'
 import {
-  Activity, ArrowRight, BarChart3, CalendarDays, CheckCircle2, ClipboardList,
-  HeartPulse, Palette, ShieldCheck, Sparkles, Trophy, Users,
+  Activity, ArrowRight, BarChart3, CheckCircle2, ClipboardList,
+  HeartPulse, Instagram, Palette, ShieldCheck, Sparkles, Trophy, Users, Youtube,
 } from 'lucide-react'
-import { BRAND } from '../lib/theme'
+import { AppLogo, AppMark, SOCIAL } from '../components/Brand'
 
 const FEATURES = [
   { icon: Users, title: 'Plantel y fichas', text: 'Datos personales, foto, posiciones, capacidades, perfil y videos de cada jugador.' },
@@ -22,22 +22,19 @@ export default function Landing() {
       <header className="landing-header">
         <div className="mx-auto flex h-16 max-w-6xl items-center gap-3 px-4">
           <Link to="/" className="flex items-center gap-2.5">
-            <span className="flex size-9 items-center justify-center rounded-lg bg-white/12 text-white">
-              <ShieldCheck size={21} />
-            </span>
-            <span className="leading-tight">
-              <b className="block text-sm tracking-wide">Gestión Deportiva</b>
-              <span className="block text-[9px] uppercase tracking-[0.22em] text-white/60">para clubes de fútbol</span>
-            </span>
+            <AppLogo variant="dark" size={56} large />
           </Link>
-          <nav className="ml-auto hidden items-center gap-5 text-sm text-white/80 md:flex">
+          <nav className="ml-auto hidden items-center gap-5 text-sm text-white/80 lg:flex">
             <a href="#modulos" className="hover:text-white">Módulos</a>
             <a href="#capturas" className="hover:text-white">Capturas</a>
             <a href="#paleta" className="hover:text-white">Paleta</a>
             <a href="#roles" className="hover:text-white">Roles</a>
+            <span className="h-4 w-px bg-white/20" aria-hidden />
+            <a href={SOCIAL.instagram} target="_blank" rel="noopener noreferrer" className="hover:text-white" aria-label="Instagram de Videoanálisis Fútbol"><Instagram size={17} /></a>
+            <a href={SOCIAL.youtube} target="_blank" rel="noopener noreferrer" className="hover:text-white" aria-label="YouTube de Videoanálisis Fútbol"><Youtube size={18} /></a>
           </nav>
           <div className="ml-auto flex items-center gap-2 md:ml-4">
-            <Link to="/login" className="rounded-lg px-3 py-2 text-sm font-semibold text-white/85 hover:bg-white/10">Iniciar sesión</Link>
+            <Link to="/login" className="hidden rounded-lg px-3 py-2 text-sm font-semibold text-white/85 hover:bg-white/10 sm:block">Iniciar sesión</Link>
             <Link to="/registro" className="rounded-lg bg-white px-3 py-2 text-sm font-bold text-[#0f5132] hover:bg-white/90">Crear cuenta</Link>
           </div>
         </div>
@@ -46,8 +43,21 @@ export default function Landing() {
       <section className="landing-hero">
         <div className="mx-auto grid max-w-6xl gap-10 px-4 py-16 md:grid-cols-[1.05fr_0.95fr] md:py-24">
           <div>
-            <p className="landing-kicker">Verde · Negro · Blanco</p>
-            <h1 className="landing-title mt-3">
+            <div className="flex items-center gap-4 sm:gap-5">
+              <AppMark size={124} />
+              <div className="min-w-0">
+                <p className="font-display text-2xl font-bold uppercase leading-none tracking-[0.06em] sm:text-3xl" style={{ fontFamily: 'var(--font-display)' }}>
+                  Videoanálisis
+                </p>
+                <p className="mt-0.5 font-display text-3xl font-bold uppercase leading-none tracking-[0.06em] sm:text-4xl" style={{ fontFamily: 'var(--font-display)', color: '#7ed321' }}>
+                  Fútbol
+                </p>
+                <p className="mt-1.5 text-[8px] uppercase tracking-[0.24em] text-white/55 sm:text-[9px]">
+                  Análisis de rendimiento
+                </p>
+              </div>
+            </div>
+            <h1 className="landing-title mt-7">
               Todo tu club<br /><span style={{ color: '#7be0a6' }}>en un solo lugar</span>
             </h1>
             <p className="mt-5 max-w-xl text-base text-white/70 md:text-lg">
@@ -73,13 +83,9 @@ export default function Landing() {
                 <span className="size-2.5 rounded-full bg-[#e3232b]" />
                 <span className="size-2.5 rounded-full bg-[#f2b632]" />
                 <span className="size-2.5 rounded-full bg-[#3ecf7e]" />
-                <span className="ml-3 text-[10px] text-white/40">gestiondeportiva.app/app</span>
+                <span className="ml-3 text-[10px] text-white/40">videoanalisisfutbol.com.ar/app</span>
               </div>
-              <img src="/screens/inicio.png" alt="Captura del tablero de Gestión Deportiva" className="block max-h-[560px] w-full object-cover object-top" onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none' }} />
-            </div>
-            <div className="absolute -bottom-5 -left-4 hidden rounded-xl border border-white/15 bg-[#111614] p-3 shadow-2xl md:block">
-              <div className="flex items-center gap-2 text-xs"><span className="size-2.5 rounded-full bg-[#3ecf7e]" /> Datos reales del primer equipo</div>
-              <div className="mt-1 text-[10px] text-white/45">Importados desde la presentación</div>
+              <img src="/screens/inicio.png" alt="Captura del tablero de Videoanálisis Fútbol" className="block max-h-[560px] w-full object-cover object-top" onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none' }} />
             </div>
           </div>
         </div>
@@ -162,6 +168,18 @@ export default function Landing() {
               <p className="flex items-center gap-2"><CheckCircle2 size={16} className="text-[#7be0a6]" /> Paleta por club, guardada en PostgreSQL.</p>
               <p className="flex items-center gap-2"><CheckCircle2 size={16} className="text-[#7be0a6]" /> U.A.C. usa rojo, negro y blanco; Demo Fútbol Club usa verde, negro y blanco.</p>
             </div>
+            <div className="mt-6 flex items-center gap-4 rounded-xl border border-white/10 bg-white/[0.03] p-4">
+              <AppMark size={92} />
+              <div className="min-w-0">
+                <p className="font-display text-xl font-bold uppercase leading-none tracking-wide" style={{ fontFamily: 'var(--font-display)' }}>
+                  Videoanálisis <span style={{ color: '#7ed321' }}>Fútbol</span>
+                </p>
+                <p className="mt-1 text-[9px] uppercase tracking-[0.22em] text-white/45">Análisis de rendimiento</p>
+                <p className="mt-2 text-xs leading-relaxed text-white/55">
+                  La marca global se mantiene igual en todos los clubes: verde, negro y blanco.
+                </p>
+              </div>
+            </div>
           </div>
           <div className="landing-card p-4">
             <div className="grid grid-cols-3 gap-2">
@@ -227,14 +245,27 @@ export default function Landing() {
       </section>
 
       <footer className="border-t border-white/10 bg-[#0b0b0b]">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-6 text-xs text-white/45">
-          <span>© 2026 Gestión Deportiva · Demo con contenido inventado</span>
-          <span className="flex items-center gap-3">
-            <CalendarDays size={14} /> Landing provisional: el contenido final se reemplaza luego.
-          </span>
-          <span className="flex items-center gap-1.5">
-            <span className="size-2 rounded-full" style={{ background: BRAND.greenBright }} /> <span className="size-2 rounded-full bg-white" /> <span className="size-2 rounded-full bg-white/25" />
-          </span>
+        <div className="mx-auto max-w-6xl px-4 py-4">
+          <div className="flex flex-wrap items-start justify-between gap-6">
+            <div>
+              <AppLogo variant="dark" size={64} large />
+              <p className="mt-3 max-w-md text-xs text-white/45">
+                Gestión deportiva, videoanálisis y análisis de rendimiento para clubes de fútbol.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <a href={SOCIAL.instagram} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 rounded-lg border border-white/15 bg-white/5 px-3 py-2 text-xs font-semibold text-white/80 hover:bg-white/10 hover:text-white">
+                <Instagram size={16} /> @videoanalisis_futbol.ar
+              </a>
+              <a href={SOCIAL.youtube} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 rounded-lg border border-white/15 bg-white/5 px-3 py-2 text-xs font-semibold text-white/80 hover:bg-white/10 hover:text-white">
+                <Youtube size={17} /> /@videoanalisisfutbol10
+              </a>
+            </div>
+          </div>
+          <div className="mt-6 flex flex-wrap items-center justify-between gap-2 border-t border-white/10 pt-4 text-[11px] text-white/35">
+            <span>© 2026 Videoanálisis Fútbol · Demo con contenido inventado</span>
+            <span>Landing provisional: el contenido final se reemplaza luego.</span>
+          </div>
         </div>
       </footer>
     </div>
