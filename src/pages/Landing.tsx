@@ -26,7 +26,6 @@ export default function Landing() {
           <nav className="ml-auto hidden items-center gap-5 text-sm text-white/80 lg:flex">
             <a href="#modulos" className="hover:text-white">Módulos</a>
             <a href="#capturas" className="hover:text-white">Capturas</a>
-            <a href="#paleta" className="hover:text-white">Paleta</a>
             <a href="#roles" className="hover:text-white">Roles</a>
             <span className="h-4 w-px bg-white/20" aria-hidden />
             <a href={SOCIAL.instagram} target="_blank" rel="noopener noreferrer" className="hover:text-white" aria-label="Instagram de Videoanálisis Fútbol"><Instagram size={17} /></a>
