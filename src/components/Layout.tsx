@@ -225,11 +225,6 @@ function SidebarContent({
           </Link>
         )}
       </div>
-      <div className="px-3 pb-2 text-center">
-        <span className="text-[9px] uppercase tracking-[0.2em]" style={{ color: 'var(--sidebar-muted)' }}>
-          {club?.paleta?.primary || palette.primary}
-        </span>
-      </div>
     </div>
   )
 }

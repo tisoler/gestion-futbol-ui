@@ -13,7 +13,6 @@ const FEATURES = [
   { icon: ClipboardList, title: 'Sesiones', text: 'Planificación de entrenamientos con tareas, normas, variantes y asistencia.' },
   { icon: Trophy, title: 'Partidos', text: 'Resultados, estadísticas por jugador, alineación y links de video de YouTube.' },
   { icon: BarChart3, title: 'Tablero', text: 'Asistencia, goleadores, promedios, lesiones por zona y alertas en una vista.' },
-  { icon: Palette, title: 'Identidad por club', text: 'Paleta de 3 colores por club con contraste automático de textos.' },
 ]
 
 export default function Landing() {
@@ -61,8 +60,8 @@ export default function Landing() {
               Todo tu club<br /><span style={{ color: '#7be0a6' }}>en un solo lugar</span>
             </h1>
             <p className="mt-5 max-w-xl text-base text-white/70 md:text-lg">
-              Plantel, asistencias, lesiones, evaluaciones, sesiones y partidos. Con datos reales de tu club,
-              roles claros y una identidad visual propia.
+              Armado de plantel con datos de todos los jugadores, planillas de asistencias, sesiones de entrenamientos y partidos.
+              Evaluaciones físicas y datos de los lesionados.
             </p>
             <div className="mt-7 flex flex-wrap gap-2.5">
               <Link to="/registro" className="btn btn-primary min-h-12 px-5">Crear mi club <ArrowRight size={17} /></Link>
@@ -71,9 +70,9 @@ export default function Landing() {
               </Link>
             </div>
             <div className="mt-6 flex flex-wrap gap-x-5 gap-y-2 text-xs text-white/55">
-              <span className="flex items-center gap-1.5"><CheckCircle2 size={14} className="text-[#7be0a6]" /> Sin rol asignado → demo de solo lectura</span>
-              <span className="flex items-center gap-1.5"><CheckCircle2 size={14} className="text-[#7be0a6]" /> Superadmin, admin, DT y ayudante</span>
-              <span className="flex items-center gap-1.5"><CheckCircle2 size={14} className="text-[#7be0a6]" /> Datos en PostgreSQL</span>
+              <span className="flex items-center gap-1.5"><CheckCircle2 size={14} className="text-[#7be0a6]" /> Sin usuario o rol asignado podés ver demo de sólo lectura</span>
+              <span className="flex items-center gap-1.5"><CheckCircle2 size={14} className="text-[#7be0a6]" /> Múltiples roles: admin, DT y ayudante</span>
+              <span className="flex items-center gap-1.5"><CheckCircle2 size={14} className="text-[#7be0a6]" /> Tu información en base de datos accesible desde donde estés</span>
             </div>
           </div>
 
@@ -86,6 +85,15 @@ export default function Landing() {
                 <span className="ml-3 text-[10px] text-white/40">videoanalisisfutbol.com.ar/app</span>
               </div>
               <img src="/screens/inicio.png" alt="Captura del tablero de Videoanálisis Fútbol" className="block max-h-[560px] w-full object-cover object-top" onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none' }} />
+            </div>
+            <div className="mt-12 md:mt-20 flex justify-center">
+              <div className="flex items-center gap-3 rounded-lg px-5 py-4 shadow-xl" style={{ background: '#1b7f4b' }}>
+                <ShieldCheck size={30} className="text-white/90" />
+                <div>
+                  <b className="block font-display text-lg font-bold uppercase leading-none tracking-wide">Gestión Deportiva</b>
+                  <span className="mt-1 block text-[10px] uppercase tracking-[0.2em] text-white/75">Para clubes de fútbol</span>
+                </div>
+              </div>
             </div>
           </div>
         </div>
@@ -103,11 +111,8 @@ export default function Landing() {
       <section id="modulos" className="mx-auto max-w-6xl px-4 py-16">
         <p className="landing-kicker">Funcionalidades</p>
         <h2 className="mt-2 max-w-2xl font-display text-3xl font-bold uppercase leading-none tracking-wide md:text-5xl" style={{ fontFamily: 'var(--font-display)' }}>
-          Lo mismo que usás hoy, ahora en la web
+          Gestioná todas las categorías de tu club
         </h2>
-        <p className="mt-3 max-w-2xl text-sm text-white/60">
-          Replicamos cada módulo del panel original, con base de datos, usuarios y permisos. Cada club mantiene sus propios equipos y categorías.
-        </p>
         <div className="mt-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {FEATURES.map((f) => (
             <div key={f.title} className="landing-card p-4">
@@ -152,68 +157,20 @@ export default function Landing() {
         </div>
       </section>
 
-      <section id="paleta" className="mx-auto max-w-6xl px-4 py-16">
-        <div className="grid gap-8 md:grid-cols-2">
-          <div>
-            <p className="landing-kicker">Identidad visual</p>
-            <h2 className="mt-2 font-display text-3xl font-bold uppercase leading-none tracking-wide md:text-5xl" style={{ fontFamily: 'var(--font-display)' }}>
-              Marca global.<br />Colores de tu club.
-            </h2>
-            <p className="mt-4 text-sm leading-relaxed text-white/60">
-              El header y el footer respetan el verde, negro y blanco de la marca. Para el sidebar y el contenido,
-              cada admin elige 2 o 3 colores. La app calcula el contraste y decide si las letras van oscuras o claras.
-            </p>
-            <div className="mt-5 space-y-2 text-sm text-white/70">
-              <p className="flex items-center gap-2"><CheckCircle2 size={16} className="text-[#7be0a6]" /> Contraste WCAG AA / AAA visible al elegir.</p>
-              <p className="flex items-center gap-2"><CheckCircle2 size={16} className="text-[#7be0a6]" /> Paleta por club, guardada en PostgreSQL.</p>
-              <p className="flex items-center gap-2"><CheckCircle2 size={16} className="text-[#7be0a6]" /> U.A.C. usa rojo, negro y blanco; Demo Fútbol Club usa verde, negro y blanco.</p>
-            </div>
-            <div className="mt-6 flex items-center gap-4 rounded-xl border border-white/10 bg-white/[0.03] p-4">
-              <AppMark size={92} />
-              <div className="min-w-0">
-                <p className="font-display text-xl font-bold uppercase leading-none tracking-wide" style={{ fontFamily: 'var(--font-display)' }}>
-                  Videoanálisis <span style={{ color: '#7ed321' }}>Fútbol</span>
-                </p>
-                <p className="mt-1 text-[9px] uppercase tracking-[0.22em] text-white/45">Análisis de rendimiento</p>
-                <p className="mt-2 text-xs leading-relaxed text-white/55">
-                  La marca global se mantiene igual en todos los clubes: verde, negro y blanco.
-                </p>
-              </div>
-            </div>
-          </div>
-          <div className="landing-card p-4">
-            <div className="grid grid-cols-3 gap-2">
-              {[
-                { c: '#0f5132', name: 'Marca' }, { c: '#0b0b0b', name: 'Marca' }, { c: '#ffffff', name: 'Marca' },
-                { c: '#e3232b', name: 'U.A.C.' }, { c: '#120b0c', name: 'U.A.C.' }, { c: '#f4f1ee', name: 'U.A.C.' },
-                { c: '#1b7f4b', name: 'Demo' }, { c: '#0b0b0b', name: 'Demo' }, { c: '#ffffff', name: 'Demo' },
-              ].map((x, i) => (
-                <div key={i} className="rounded-lg border border-white/10 p-2">
-                  <div className="h-12 rounded" style={{ background: x.c }} />
-                  <span className="mt-1 block text-[9px] uppercase tracking-wider text-white/45">{x.name}</span>
-                </div>
-              ))}
-            </div>
-            <div className="mt-3 rounded-lg border border-white/10 p-3">
-              <div className="flex items-center justify-between text-xs"><span className="text-white/60">Contraste del acento</span><span className="chip chip-ok">AA ✓</span></div>
-              <div className="mt-2 h-2 overflow-hidden rounded bg-white/10"><div className="h-full w-[82%] rounded bg-[#7be0a6]" /></div>
-            </div>
-          </div>
-        </div>
-      </section>
-
       <section id="roles" className="border-y border-white/10 bg-[#0e1210]">
         <div className="mx-auto max-w-6xl px-4 py-16">
           <p className="landing-kicker">Roles y permisos</p>
           <h2 className="mt-2 font-display text-3xl font-bold uppercase tracking-wide md:text-5xl" style={{ fontFamily: 'var(--font-display)' }}>Cada uno ve lo que le corresponde</h2>
+          <p className="mt-5 max-w-xl text-base text-white/70 md:text-lg">
+            Tu equipo de trabajo accede a los datos compartidos del club, los cambios se reflejan en tiempo real para todos los integrantes.
+          </p>
           <div className="mt-8 grid gap-3 md:grid-cols-4">
             {[
-              { name: 'Superadmin', text: 'Acceso a todo y a todos los clubes.', icon: ShieldCheck, accent: true },
               { name: 'Admin', text: 'Acceso total a su club. Puede crear clubes.', icon: Users },
               { name: 'DT', text: 'Lectura y escritura de equipos y datos deportivos. No crea clubes.', icon: ClipboardList },
               { name: 'Ayudante', text: 'Permisos de lectura en todos los módulos.', icon: Activity },
             ].map((r) => (
-              <div key={r.name} className={`landing-card p-4 ${r.accent ? 'border-[#7be0a6]/40 bg-[#1b7f4b]/12' : ''}`}>
+              <div key={r.name} className={`landing-card p-4`}>
                 <r.icon size={20} className="text-[#7be0a6]" />
                 <h3 className="mt-3 font-display text-xl uppercase tracking-wide" style={{ fontFamily: 'var(--font-display)' }}>{r.name}</h3>
                 <p className="mt-1 text-xs leading-relaxed text-white/55">{r.text}</p>
@@ -229,7 +186,7 @@ export default function Landing() {
             <div>
               <p className="landing-kicker">Empezá hoy</p>
               <h2 className="mt-2 font-display text-3xl font-bold uppercase leading-none tracking-wide md:text-5xl" style={{ fontFamily: 'var(--font-display)' }}>
-                Tu club, con datos<br />e identidad propia
+                Llevá tu club<br />a otro nivel
               </h2>
               <p className="mt-3 max-w-xl text-sm text-white/65">
                 Creá tu cuenta, sumá tu club y empezá a cargar el plantel. Si todavía no tenés rol asignado, explorá la demo en modo lectura.
@@ -263,8 +220,11 @@ export default function Landing() {
             </div>
           </div>
           <div className="mt-6 flex flex-wrap items-center justify-between gap-2 border-t border-white/10 pt-4 text-[11px] text-white/35">
-            <span>© 2026 Videoanálisis Fútbol · Demo con contenido inventado</span>
-            <span>Landing provisional: el contenido final se reemplaza luego.</span>
+            <span>© 2026 Videoanálisis Fútbol</span>
+            <span className="flex items-center text-[12px] text-white/35">
+              <span className="inline-block size-2 rounded-full mr-2" style={{ background: 'var(--brand-green-bright)' }} />
+              Desarrollo x &nbsp;<a href="https://github.com/tisoler" target="_blank" rel="noopener noreferrer" style={{ color: 'var(--brand-green-bright)' }}>Tisoler</a>
+            </span>
           </div>
         </div>
       </footer>
